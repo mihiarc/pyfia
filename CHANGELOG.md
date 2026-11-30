@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- Market size classes (`size_class_type="market"`) classify trees by diameter (midpoint diameter in the GRM estimators), not wood by product (#193). The `mortality()`, `growth()` and `removals()` parameter docs, the size-class expression and the grouping guide say so: with a volume measure, each tree's full net merchantable stem is in its tree's class, so Chip-n-Saw and Sawtimber include upper-stem volume usually sold as pulpwood. `mortality()` points to `measure="sawlog"` for the split.
+
 ## [1.10.0] - 2026-12-11
 
 The scalar NSVB reference implementation leaves the package, which removes

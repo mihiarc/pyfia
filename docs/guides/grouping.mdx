@@ -93,6 +93,12 @@ removals(db, by_size_class=True, size_class_type="market")
   The `"market"` size classes use species-aware thresholds (pine vs. hardwood) that
   align with timber pricing reports. Pre-merchantable trees (&lt; 5" DBH) require
   `tree_type="live"`, since growing stock starts at ≥5" DBH.
+
+  They classify trees by diameter, not wood by product. With `measure="volume"`,
+  each tree's full net merchantable stem (VOLCFNET, 1-foot stump to a 4-inch top)
+  is reported in its tree's class, so Chip-n-Saw and Sawtimber totals include
+  upper-stem volume that is usually sold as pulpwood. In `mortality()`, run
+  `measure="sawlog"` alongside `measure="volume"` to split the two.
 </Note>
 
 ## Geographic and administrative groupings

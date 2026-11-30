@@ -355,10 +355,10 @@ class TestGRMAllLive:
     include saplings on the microplot. EVALIDator publishes all-live growth in
     aboveground biomass, which pyFIA's growth(measure="biomass") also uses.
     For removals and mortality EVALIDator publishes aboveground biomass, which
-    pyFIA's measure="biomass" doesn't compute, so those are checked through
-    EVALIDator's own formula: written out in SQL with the MICR_ columns it
-    must reproduce EVALIDator's estimate, and the same rows counted must
-    equal pyFIA's measure="tpa" total.
+    pyFIA's measure="biomass" computes since #172. They are also checked
+    through EVALIDator's own formula: written out in SQL with the MICR_
+    columns it must reproduce EVALIDator's estimate, and the same rows
+    counted must equal pyFIA's measure="tpa" total.
     """
 
     @pytest.mark.parametrize(
@@ -415,6 +415,19 @@ class TestGRMAllLive:
         trees = formula("1")
         print(f"\n  pyFIA: {result[total_col][0]:,.1f} trees/yr  formula: {trees:,.1f}")
         assert values_match(result[total_col][0], trees)
+
+        with FIA(fia_db) as db:
+            db.clip_by_evalid(GEORGIA_EVALID_GRM)
+            result = estimator(
+                db, land_type="forest", tree_type="al", measure="biomass"
+            )
+        total_col = next(c for c in result.columns if c.endswith("_TOTAL"))
+        assert values_match(result[total_col][0], ev.estimate), (
+            f"pyFIA {result[total_col][0]} vs EVALIDator {ev.estimate}"
+        )
+        assert se_values_match(
+            result[f"{total_col}_SE"][0], ev.sampling_error, rel_tol=SE_TOLERANCE_GRM
+        )
 
 
 class TestGRMAllLive5Inches:
@@ -517,6 +530,19 @@ class TestGRMAllLive5Inches:
             result = estimator(db, land_type="forest", tree_type="al5", measure="tpa")
         total_col = next(c for c in result.columns if c.endswith("_TOTAL"))
         assert values_match(result[total_col][0], formula("1"))
+
+        with FIA(fia_db) as db:
+            db.clip_by_evalid(GEORGIA_EVALID_GRM)
+            result = estimator(
+                db, land_type="forest", tree_type="al5", measure="biomass"
+            )
+        total_col = next(c for c in result.columns if c.endswith("_TOTAL"))
+        assert values_match(result[total_col][0], ev.estimate), (
+            f"pyFIA {result[total_col][0]} vs EVALIDator {ev.estimate}"
+        )
+        assert se_values_match(
+            result[f"{total_col}_SE"][0], ev.sampling_error, rel_tol=SE_TOLERANCE_GRM
+        )
 
 
 def woodland_domain(fia_db) -> str | None:

@@ -73,9 +73,7 @@ class RemovalsEstimator(GRMBaseEstimator):
                 [
                     (
                         pl.col("TPA_UNADJ").cast(pl.Float64)
-                        * (pl.col("DRYBIO_BOLE") + pl.col("DRYBIO_BRANCH")).cast(
-                            pl.Float64
-                        )
+                        * pl.col("DRYBIO_AG").cast(pl.Float64)
                         * LBS_TO_SHORT_TONS  # Convert pounds to short tons
                     ).alias("REMV_ANNUAL")
                 ]
@@ -241,8 +239,10 @@ def removals(
         not 'al' limited to 5 inches, see ``mortality()``),
         'sl'/'sawtimber' (sawtimber-size).
     measure : {'volume', 'biomass', 'tpa'}
-        What to measure: net cubic-foot volume, bole and branch biomass (dry
-        short tons), or trees removed per year
+        What to measure: net cubic-foot volume, aboveground biomass
+        (DRYBIO_AG, wood and bark of the bole, stump, top and branches,
+        in dry short tons; EVALIDator snum 369 with ``tree_type="al"``,
+        2674 with ``tree_type="al5"``), or trees removed per year
     tree_domain : str | None
         SQL-like filter for trees
     area_domain : str | None

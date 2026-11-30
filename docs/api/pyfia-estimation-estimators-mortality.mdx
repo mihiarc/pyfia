@@ -15,7 +15,7 @@ annual tree mortality using TREE_GRM_COMPONENT and TREE_GRM_MIDPT tables.
 
 ## Functions
 
-### `mortality` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L386" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `mortality` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L384" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 mortality(db: str | FIA, grp_by: str | list[str] | None = None, by_species: bool = False, by_size_class: bool = False, size_class_type: str = 'standard', land_type: str = 'timber', tree_type: str = 'gs', measure: str = 'volume', tree_domain: str | None = None, area_domain: str | None = None, as_rate: bool = False, totals: bool = True, variance: bool = False, most_recent: bool = False) -> pl.DataFrame
@@ -60,8 +60,10 @@ This is the correct FIA statistical methodology for mortality estimation.
   1 inch, so it is the volume measure for saplings. EVALIDator snums
   11159 (forest land) and 11160 (timberland) with ``tree_type="al"``;
   see Notes.
-- 'biomass'\: dry bole and branch biomass (DRYBIO_BOLE +
-  DRYBIO_BRANCH), in dry short tons.
+- 'biomass'\: aboveground biomass (DRYBIO_AG\: wood and bark of the
+  bole, stump, top and branches, no foliage), in dry short tons.
+  EVALIDator snums 335 (forest land) with ``tree_type="al"`` and
+  2637 with ``tree_type="al5"``.
 - 'green_weight'\: green weight of bole wood and bark, in green short
   tons; see Notes. EVALIDator has no counterpart.
 - 'basal_area'\: basal area, in square feet.
@@ -294,7 +296,7 @@ Calculate mortality values per acre.
 TPA_UNADJ is already annualized, so no remeasurement period adjustment needed.
 
 
-#### `aggregate_results` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L252" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `aggregate_results` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L250" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 aggregate_results(self, data: pl.LazyFrame | None) -> AggregationResult
@@ -307,7 +309,7 @@ Aggregate mortality with two-stage aggregation.
 explicit variance calculation.
 
 
-#### `calculate_variance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L296" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_variance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L294" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_variance(self, agg_result: AggregationResult) -> pl.DataFrame
@@ -327,7 +329,7 @@ aggregate_results().
 - Results with variance columns added.
 
 
-#### `format_output` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L347" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `format_output` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L345" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 format_output(self, results: pl.DataFrame) -> pl.DataFrame
@@ -336,7 +338,7 @@ format_output(self, results: pl.DataFrame) -> pl.DataFrame
 Format mortality estimation output.
 
 
-#### `tree_frame` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L355" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `tree_frame` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L353" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 tree_frame(self) -> pl.DataFrame

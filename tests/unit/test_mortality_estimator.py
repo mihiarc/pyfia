@@ -110,20 +110,25 @@ class TestCalculateValues:
         assert result["MORT_VALUE"][0] == 1200.0
 
     def test_biomass_measure(self, mock_db):
-        """Biomass mortality = TPA_UNADJ * (DRYBIO_BOLE + DRYBIO_BRANCH) * LBS_TO_SHORT_TONS."""
+        """Biomass mortality = TPA_UNADJ * DRYBIO_AG * LBS_TO_SHORT_TONS (#172).
+
+        Aboveground biomass, as EVALIDator; bole wood and branches alone
+        leave out bole bark, stump and top.
+        """
         config = {"measure": "biomass"}
         estimator = MortalityEstimator(mock_db, config)
 
         data = pl.DataFrame(
             {
                 "TPA_UNADJ": [4.0],
+                "DRYBIO_AG": [1800.0],
                 "DRYBIO_BOLE": [1000.0],
                 "DRYBIO_BRANCH": [500.0],
             }
         ).lazy()
 
         result = estimator.calculate_values(data).collect()
-        expected = 4.0 * (1000.0 + 500.0) * LBS_TO_SHORT_TONS
+        expected = 4.0 * 1800.0 * LBS_TO_SHORT_TONS
         assert abs(result["MORT_VALUE"][0] - expected) < 1e-10
 
     def test_basal_area_measure(self, mock_db):

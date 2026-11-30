@@ -215,9 +215,7 @@ class MortalityEstimator(GRMBaseEstimator):
                 [
                     (
                         pl.col("TPA_UNADJ").cast(pl.Float64)
-                        * (pl.col("DRYBIO_BOLE") + pl.col("DRYBIO_BRANCH")).cast(
-                            pl.Float64
-                        )
+                        * pl.col("DRYBIO_AG").cast(pl.Float64)
                         * LBS_TO_SHORT_TONS
                     ).alias("MORT_VALUE")
                 ]
@@ -447,8 +445,10 @@ def mortality(
           1 inch, so it is the volume measure for saplings. EVALIDator snums
           11159 (forest land) and 11160 (timberland) with ``tree_type="al"``;
           see Notes.
-        - 'biomass': dry bole and branch biomass (DRYBIO_BOLE +
-          DRYBIO_BRANCH), in dry short tons.
+        - 'biomass': aboveground biomass (DRYBIO_AG: wood and bark of the
+          bole, stump, top and branches, no foliage), in dry short tons.
+          EVALIDator snums 335 (forest land) with ``tree_type="al"`` and
+          2637 with ``tree_type="al5"``.
         - 'green_weight': green weight of bole wood and bark, in green short
           tons; see Notes. EVALIDator has no counterpart.
         - 'basal_area': basal area, in square feet.

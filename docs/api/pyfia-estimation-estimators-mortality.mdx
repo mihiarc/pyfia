@@ -36,7 +36,14 @@ This is the correct FIA statistical methodology for mortality estimation.
 - `size_class_type`: Type of size class grouping to use (only applies when by_size_class=True)\:
 - "standard"\: FIA numeric ranges (1.0-4.9, 5.0-9.9, etc.)
 - "descriptive"\: Text labels (Saplings, Small, Medium, Large)
-- "market"\: Timber market categories (Pre-merchantable, Pulpwood, Chip-n-Saw, Sawtimber)
+- "market"\: Timber market categories (Pre-merchantable, Pulpwood, Chip-n-Saw, Sawtimber).
+  They classify trees by midpoint diameter, not wood by product\: with
+  ``measure="volume"`` each tree's whole net merchantable stem
+  (VOLCFNET, 1-foot stump to a 4-inch top) falls in its tree's class,
+  so Chip-n-Saw and Sawtimber include upper-stem volume that is
+  usually sold as pulpwood. To split volume by product, run
+  ``measure="sawlog"`` (VOLCSNET) alongside ``measure="volume"``; the
+  difference is the merchantable volume above the sawlog (topwood).
 - `land_type`: Land type to include in estimation.
 - `tree_type`: Tree population to include (GRM tables)\:
 
@@ -106,7 +113,7 @@ Mortality of all live trees at least 5 inches, in trees per year
 >>> results = mortality(db, tree_type="al5", land_type="forest", measure="tpa")
 
 
-### `mortality_trees` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L613" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `mortality_trees` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L620" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 mortality_trees(db: str | FIA, land_type: str = 'timber', tree_type: str = 'gs', tree_domain: str | None = None, area_domain: str | None = None, columns: str | list[str] | None = None) -> pl.DataFrame
@@ -186,7 +193,7 @@ Gross total-stem volume of dying saplings, in cubic feet per year:
 &gt;>> domain_total(db, saplings, "VOLTSGRS")
 
 
-### `domain_total` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L749" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `domain_total` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/mortality.py#L756" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 domain_total(db: FIA, trees: pl.DataFrame, value: str | None = None, grp_by: str | list[str] | None = None, variance: bool = False) -> pl.DataFrame

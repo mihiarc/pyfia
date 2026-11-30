@@ -176,11 +176,15 @@ class TPAEstimator(BaseEstimator):
         # Use shared two-stage aggregation method
         metric_mappings = {"TPA_ADJ": "CONDITION_TPA", "BAA_ADJ": "CONDITION_BAA"}
 
+        # Per-acre denominator: the area of the whole domain (#146)
+        domain_area = self._domain_area_by_plot(group_cols)
+
         results = self._apply_two_stage_aggregation(
             data_with_strat=data_with_strat,
             metric_mappings=metric_mappings,
             group_cols=group_cols,
             use_grm_adjustment=False,
+            domain_area=domain_area,
         )
 
         # Rename columns to match expected output
@@ -199,6 +203,7 @@ class TPAEstimator(BaseEstimator):
             results=results,
             plot_tree_data=plot_tree_data,
             group_cols=group_cols,
+            domain_area=domain_area,
         )
 
     def calculate_variance(
@@ -508,8 +513,13 @@ def tpa(
         CONDITION_BAA = Σ(π × (DIA/24)² × TPA_UNADJ × ADJ_FACTOR) for each tree
 
     Stage 2 - Population Expansion:
-        TPA = Σ(CONDITION_TPA × EXPNS) / Σ(CONDPROP_UNADJ × EXPNS)
-        BAA = Σ(CONDITION_BAA × EXPNS) / Σ(CONDPROP_UNADJ × EXPNS)
+        TPA = Σ(CONDITION_TPA × EXPNS) / AREA
+        BAA = Σ(CONDITION_BAA × EXPNS) / AREA
+        AREA = Σ(CONDPROP_UNADJ × ADJ_FACTOR × EXPNS) over every condition in
+        the domain, with or without a tree: the area ``area()`` estimates for
+        the same ``land_type``, ``area_domain`` and ``plot_domain``.
+        Condition attributes in ``grp_by`` split AREA; species and size
+        classes don't.
 
     Where:
     - TPA_UNADJ: Unadjusted trees per acre from plot design

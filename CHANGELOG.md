@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Per-acre estimates divided by the area of conditions that hold a tree, unadjusted** (#146). `volume()`, `biomass()`, `tpa()` and the NSVB carbon estimators (`live_tree()`, `standing_dead()`) divided each total by `Σ CONDPROP_UNADJ × EXPNS` over the conditions with at least one qualifying tree, without the adjustment factor. The denominator is now the area of the whole domain, as `area()` estimates it for the same `land_type`, `area_domain` and `plot_domain`: every in-domain condition, with or without a tree, with its adjustment factor. So `X_ACRE × area == X_TOTAL`, as in EVALIDator. On Georgia EVALID 132301, aboveground live-tree biomass is 55.6670 dry tons per acre (was 59.0519), equal to EVALIDator's ratio of snum 10 to snum 2, with its standard error (0.5593); standing dead biomass is 1.4386 (was 2.1089); live trees per acre are 583.768 (was 619.265), equal to snum 4 over snum 2 with its SE. **Per-acre values and their SEs change; totals and their SEs don't.**
+  - Condition attributes in `grp_by` (`OWNGRPCD`, `FORTYPCD`, …) split the area, so each group divides by its own area; they match EVALIDator's ratio estimates by ownership group. Tree attributes (`by_species`, `by_size_class`, `SPCD`) don't split it: each species or size-class row is now per acre of the whole domain, and the rows add up to the overall per-acre value. They used to be per acre of the conditions where that species or size class occurs.
+  - The per-acre SE is the ratio-of-means SE with the same area as X (Bechtold & Patterson 2005, section 4.2).
+  - `area_domain` must name COND columns, since it defines the land the per-acre values divide by. A TREE column there (`area_domain="DIA > 5"`) now raises `ValueError` and points to `tree_domain`; it used to filter trees and leave the denominator to the conditions that kept one.
+  - Growth, mortality and removals (`*_ACRE` of the GRM estimators) and `carbon_pool()` still divide by the tree-bearing area. Which evaluation's area they should divide by needs its own decision.
+
+### Tests
+- Per-acre values equal the total over `area()` for live and dead trees, timberland, `area_domain`, `tree_domain`, condition groups and tree groups, on the Alabama fixture. The per-acre SE matches an oracle built in SQL the way EVALIDator's numerator and denominator queries are.
+
 ## [1.10.0] - 2026-12-11
 
 The scalar NSVB reference implementation leaves the package, which removes

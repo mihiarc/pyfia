@@ -155,11 +155,15 @@ class VolumeEstimator(BaseEstimator):
         # Use shared two-stage aggregation method
         metric_mappings = {"VOLUME_ADJ": "CONDITION_VOLUME"}
 
+        # Per-acre denominator: the area of the whole domain (#146)
+        domain_area = self._domain_area_by_plot(group_cols)
+
         results = self._apply_two_stage_aggregation(
             data_with_strat=data_with_strat,
             metric_mappings=metric_mappings,
             group_cols=group_cols,
             use_grm_adjustment=False,
+            domain_area=domain_area,
         )
 
         # Recalculate N_PLOTS to count only non-zero volume plots
@@ -202,6 +206,7 @@ class VolumeEstimator(BaseEstimator):
             results=results,
             plot_tree_data=plot_tree_data,
             group_cols=group_cols,
+            domain_area=domain_area,
         )
 
     def calculate_variance(
@@ -485,7 +490,14 @@ def volume(
     - TPA_UNADJ: Unadjusted trees per acre factor
     - ADJ_FACTOR: Size-based adjustment factor (MICR, SUBP, or MACR)
     - EXPNS: Expansion factor from stratification
-    - AREA: Total area from condition proportions
+    - AREA: Area of the domain, as ``area()`` estimates it for the same
+      ``land_type``, ``area_domain`` and ``plot_domain``: every condition in
+      the domain, with or without a tree, with its adjustment factor. So
+      ``VOLCFNET_ACRE`` equals ``VOLCFNET_TOTAL`` divided by that area, as in
+      EVALIDator. Condition attributes in ``grp_by`` (``OWNGRPCD``,
+      ``FORTYPCD``) split the area; species and size classes don't, so their
+      rows add up to the overall volume per acre. ``VOLCFNET_ACRE_SE`` is the
+      ratio-of-means standard error (Bechtold & Patterson 2005, section 4.2).
 
     **Adjustment Factors:**
     Trees are adjusted based on their diameter and sampling method:

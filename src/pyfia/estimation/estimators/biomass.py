@@ -191,11 +191,15 @@ class BiomassEstimator(BaseEstimator):
             "CARBON_ADJ": "CONDITION_CARBON",
         }
 
+        # Per-acre denominator: the area of the whole domain (#146)
+        domain_area = self._domain_area_by_plot(group_cols)
+
         results = self._apply_two_stage_aggregation(
             data_with_strat=data_with_strat,
             metric_mappings=metric_mappings,
             group_cols=group_cols,
             use_grm_adjustment=False,
+            domain_area=domain_area,
         )
 
         # Rename columns to match expected output
@@ -221,6 +225,7 @@ class BiomassEstimator(BaseEstimator):
             results=results,
             plot_tree_data=plot_tree_data,
             group_cols=group_cols,
+            domain_area=domain_area,
         )
 
     def calculate_variance(
@@ -464,7 +469,13 @@ def biomass(
     1. **Stage 1**: Aggregate trees to plot-condition level to ensure each
        condition's area proportion is counted exactly once.
     2. **Stage 2**: Apply expansion factors and calculate ratio-of-means
-       for per-acre estimates and population totals.
+       for per-acre estimates and population totals. The per-acre
+       denominator is the area of the domain, as ``area()`` estimates it for
+       the same ``land_type``, ``area_domain`` and ``plot_domain`` (every
+       in-domain condition, with or without a tree, with its adjustment
+       factor), so ``BIO_ACRE`` equals ``BIO_TOTAL`` divided by that area, as
+       in EVALIDator. Condition attributes in ``grp_by`` split the area;
+       species and size classes don't.
 
     This approach prevents the ~20x underestimation that would occur with
     single-stage aggregation where each tree contributes its condition

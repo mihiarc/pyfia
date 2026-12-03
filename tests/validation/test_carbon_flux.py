@@ -1,9 +1,12 @@
 """Carbon flux validation tests.
 
-These tests validate that carbon_flux estimates are internally consistent
-with the underlying growth, mortality, and removals estimates. Since
-EVALIDator doesn't provide a direct "net carbon flux" metric, we validate
-by verifying the calculation is consistent with validated GRM components.
+EVALIDator has no net carbon flux, but its snum 2311 is the average annual net
+change of aboveground biomass of trees at least 1 inch on forest land: each
+tree's ending biomass less its beginning biomass, which is net growth minus
+removals. ``carbon_flux(tree_type="al")`` is that quantity times the carbon
+fraction, so its total and standard error are compared with snum 2311 after
+dividing by the fraction. The other tests check that the calculation is
+consistent with the validated growth, mortality, and removals components.
 """
 
 from pyfia import FIA, growth, mortality, removals
@@ -11,15 +14,64 @@ from pyfia.estimation.estimators.carbon_flux import CARBON_FRACTION, carbon_flux
 
 from .conftest import (
     GEORGIA_EVALID_GRM,
+    GEORGIA_STATE_CODE,
+    GEORGIA_YEAR,
     values_match,
 )
+
+
+class TestCarbonFluxNetChange:
+    """carbon_flux's net matches EVALIDator's net change of aboveground biomass."""
+
+    def test_net_matches_snum_2311(self, fia_db, evalidator_client):
+        """Net biomass total and SE equal snum 2311 (#196).
+
+        The standard error is that of the plot-level net (growth less
+        removals on each plot), so it includes the covariance between the
+        two, as EVALIDator's single estimate does. Summing the components'
+        variances does not give it.
+        """
+        with FIA(fia_db) as db:
+            db.clip_by_evalid(GEORGIA_EVALID_GRM)
+            result = carbon_flux(db, tree_type="al", land_type="forest")
+
+        ev = evalidator_client.get_custom_estimate(
+            snum=2311,
+            state_code=GEORGIA_STATE_CODE,
+            year=GEORGIA_YEAR,
+            units="dry short tons/year",
+            estimate_type="all-live net change of aboveground biomass",
+        )
+        net = result["NET_CARBON_FLUX_TOTAL"][0] / CARBON_FRACTION
+        net_se = result["NET_CARBON_FLUX_TOTAL_SE"][0] / CARBON_FRACTION
+        print(f"\n  pyFIA: {net:,.1f} (SE {net_se:,.1f})")
+        print(f"  EVALIDator: {ev.estimate:,.1f} (SE {ev.sampling_error:,.1f})")
+        assert values_match(net, ev.estimate), (
+            f"pyFIA {net} vs EVALIDator {ev.estimate}"
+        )
+        assert values_match(net_se, ev.sampling_error), (
+            f"pyFIA SE {net_se} vs EVALIDator SE {ev.sampling_error}"
+        )
+
+    def test_mortality_is_not_subtracted(self, fia_db):
+        """Net is net growth minus removals; mortality is only reported."""
+        with FIA(fia_db) as db:
+            db.clip_by_evalid(GEORGIA_EVALID_GRM)
+            result = carbon_flux(db, tree_type="al", include_components=True)
+
+        row = result.row(0, named=True)
+        assert row["MORT_CARBON_TOTAL"] > 0
+        assert values_match(
+            row["NET_CARBON_FLUX_TOTAL"],
+            row["GROWTH_CARBON_TOTAL"] - row["REMV_CARBON_TOTAL"],
+        )
 
 
 class TestCarbonFluxValidation:
     """Validate carbon_flux internal consistency."""
 
     def test_carbon_flux_equals_component_sum(self, fia_db):
-        """Validate that NET_CARBON = GROWTH_C - MORT_C - REMV_C.
+        """Validate that NET_CARBON = GROWTH_C - REMV_C.
 
         This test verifies the core calculation is correct by comparing
         the carbon_flux result with manually calculated values from
@@ -50,7 +102,7 @@ class TestCarbonFluxValidation:
         manual_growth_c = growth_biomass * CARBON_FRACTION
         manual_mort_c = mort_biomass * CARBON_FRACTION
         manual_remv_c = remv_biomass * CARBON_FRACTION
-        manual_net = manual_growth_c - manual_mort_c - manual_remv_c
+        manual_net = manual_growth_c - manual_remv_c
 
         print("\nCarbon Flux Component Validation:")
         print(f"  Growth carbon:    {growth_c:,.0f} (manual: {manual_growth_c:,.0f})")
@@ -71,8 +123,9 @@ class TestCarbonFluxValidation:
             f"Removals carbon mismatch: {remv_c} vs {manual_remv_c}"
         )
 
-        # Verify net equals sum of components
-        component_sum = growth_c - mort_c - remv_c
+        # Verify net equals net growth less removals (growth is already net of
+        # mortality)
+        component_sum = growth_c - remv_c
         assert values_match(net_total, component_sum, rel_tol=0.001), (
             f"Net flux should equal component sum: {net_total} vs {component_sum}"
         )
@@ -158,34 +211,24 @@ class TestCarbonFluxValidation:
         non_null_count = grouped_result["NET_CARBON_FLUX_TOTAL"].drop_nulls().len()
         assert non_null_count > 0, "Should have non-null flux values"
 
-    def test_variance_propagation(self, fia_db):
-        """Validate that variance is propagated (sum of component variances)."""
+    def test_variance_reported(self, fia_db):
+        """The SE and CV columns are present and consistent."""
         with FIA(fia_db) as db:
             db.clip_by_evalid(GEORGIA_EVALID_GRM)
-
             flux_result = carbon_flux(db, variance=True)
-            growth_result = growth(db, measure="biomass", variance=True, totals=True)
-            mort_result = mortality(db, measure="biomass", variance=True, totals=True)
-            remv_result = removals(db, measure="biomass", variance=True, totals=True)
 
-        # Get SEs
-        flux_se = flux_result["NET_CARBON_FLUX_TOTAL_SE"][0]
+        net_total = flux_result["NET_CARBON_FLUX_TOTAL"][0]
+        total_se = flux_result["NET_CARBON_FLUX_TOTAL_SE"][0]
+        area = flux_result["AREA_TOTAL"][0]
 
-        g_se = growth_result["GROWTH_TOTAL_SE"][0] * CARBON_FRACTION
-        m_se = mort_result["MORT_TOTAL_SE"][0] * CARBON_FRACTION
-        r_se = remv_result["REMOVALS_TOTAL_SE"][0] * CARBON_FRACTION
-
-        # Sum of variances (conservative estimate)
-        expected_se = (g_se**2 + m_se**2 + r_se**2) ** 0.5
-
-        print("\nVariance Propagation Validation:")
-        print(f"  Growth SE (C):    {g_se:,.0f}")
-        print(f"  Mortality SE (C): {m_se:,.0f}")
-        print(f"  Removals SE (C):  {r_se:,.0f}")
-        print(f"  Combined SE:      {flux_se:,.0f} (expected: {expected_se:,.0f})")
-
-        assert values_match(flux_se, expected_se, rel_tol=0.01), (
-            f"Combined SE should follow variance propagation: {flux_se} vs {expected_se}"
+        assert total_se > 0
+        assert values_match(
+            flux_result["NET_CARBON_FLUX_ACRE_SE"][0], total_se / area, rel_tol=1e-9
+        )
+        assert values_match(
+            flux_result["NET_CARBON_FLUX_CV"][0],
+            abs(total_se / net_total) * 100,
+            rel_tol=1e-9,
         )
 
     def test_georgia_is_carbon_sink(self, fia_db):
@@ -204,8 +247,8 @@ class TestCarbonFluxValidation:
         remv_c = flux_result["REMV_CARBON_TOTAL"][0]
 
         print("\nGeorgia Carbon Balance:")
-        print(f"  Growth:    +{growth_c / 1e6:,.2f} million tons C/year")
-        print(f"  Mortality: -{mort_c / 1e6:,.2f} million tons C/year")
+        print(f"  Net growth: +{growth_c / 1e6:,.2f} million tons C/year")
+        print(f"  Mortality (in net growth): {mort_c / 1e6:,.2f} million tons C/year")
         print(f"  Removals:  -{remv_c / 1e6:,.2f} million tons C/year")
         print(
             f"  Net flux:  {'+' if net_total > 0 else ''}{net_total / 1e6:,.2f} million tons C/year"
@@ -222,8 +265,7 @@ class TestCarbonFluxValidation:
             f"but got {net_total:,.0f} tons C/year"
         )
 
-        # Growth should exceed losses
-        assert growth_c > mort_c + remv_c, (
-            f"Growth ({growth_c:,.0f}) should exceed mortality + removals "
-            f"({mort_c + remv_c:,.0f})"
+        # Net growth, already net of mortality, should exceed removals
+        assert growth_c > remv_c, (
+            f"Net growth ({growth_c:,.0f}) should exceed removals ({remv_c:,.0f})"
         )

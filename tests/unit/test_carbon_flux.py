@@ -155,6 +155,8 @@ class TestScalarFlux:
             }
         )
 
+        net_se = pl.DataFrame({"NET_TOTAL_SE": [60000.0]})
+
         result = _scalar_flux(
             area_result,
             growth_result,
@@ -163,15 +165,28 @@ class TestScalarFlux:
             totals=True,
             variance=True,
             include_components=True,
+            net_se=net_se,
         )
 
-        # Net = (1M - 0.2M - 0.3M) * 0.47 = 0.5M * 0.47 = 235,000
-        expected_total = (1000000 - 200000 - 300000) * CARBON_FRACTION
+        # Growth is net growth, so mortality is not subtracted again:
+        # Net = (1M - 0.3M) * 0.47 = 329,000
+        expected_total = (1000000 - 300000) * CARBON_FRACTION
         assert abs(result["NET_CARBON_FLUX_TOTAL"][0] - expected_total) < 1
 
-        # Per acre = 235,000 / 1,000,000 = 0.235
+        # Per acre = 329,000 / 1,000,000 = 0.329
         expected_acre = expected_total / 1000000
         assert abs(result["NET_CARBON_FLUX_ACRE"][0] - expected_acre) < 0.001
+
+        # Mortality is still reported as a component
+        assert abs(result["MORT_CARBON_TOTAL"][0] - 200000 * CARBON_FRACTION) < 1
+
+        # SE is that of the net value (biomass SE times the carbon fraction),
+        # not a combination of the components' SEs
+        assert abs(result["NET_CARBON_FLUX_TOTAL_SE"][0] - 60000 * CARBON_FRACTION) < 1
+        assert (
+            abs(result["NET_CARBON_FLUX_ACRE_SE"][0] - 60000 * CARBON_FRACTION / 1e6)
+            < 1e-9
+        )
 
     def test_zero_area(self):
         """Test handling of zero area."""
@@ -295,6 +310,10 @@ class TestGroupedFlux:
             }
         )
 
+        net_se = pl.DataFrame(
+            {"OWNGRPCD": [10, 20, 40], "NET_TOTAL_SE": [4000.0, 9000.0, 25000.0]}
+        )
+
         result = _grouped_flux(
             area_result,
             growth_result,
@@ -304,9 +323,24 @@ class TestGroupedFlux:
             totals=True,
             variance=True,
             include_components=False,
+            net_se=net_se,
         )
 
         assert len(result) == 3
+        by_group = {r["OWNGRPCD"]: r for r in result.iter_rows(named=True)}
+        # Net = (net growth - removals) * carbon fraction; mortality is not
+        # subtracted
+        assert (
+            abs(
+                by_group[10]["NET_CARBON_FLUX_TOTAL"]
+                - (50000 - 20000) * CARBON_FRACTION
+            )
+            < 1e-6
+        )
+        assert (
+            abs(by_group[40]["NET_CARBON_FLUX_TOTAL_SE"] - 25000 * CARBON_FRACTION)
+            < 1e-6
+        )
         assert "OWNGRPCD" in result.columns
         assert "NET_CARBON_FLUX_ACRE" in result.columns
         assert "NET_CARBON_FLUX_TOTAL" in result.columns
@@ -581,13 +615,12 @@ class TestCarbonFluxIntegration:
         assert "MORT_CARBON_TOTAL" in result.columns
         assert "REMV_CARBON_TOTAL" in result.columns
 
-        # Verify net = growth - mortality - removals
+        # Verify net = net growth - removals (mortality is already in net growth)
         net = result["NET_CARBON_FLUX_TOTAL"][0]
         growth = result["GROWTH_CARBON_TOTAL"][0]
-        mort = result["MORT_CARBON_TOTAL"][0]
         remv = result["REMV_CARBON_TOTAL"][0]
 
-        expected_net = growth - mort - remv
+        expected_net = growth - remv
         assert abs(net - expected_net) < 1  # Allow small rounding
 
     def test_per_acre_equals_total_over_area(self, fia_db):
@@ -643,3 +676,31 @@ class TestCarbonFluxIntegration:
 
         assert not result.is_empty()
         assert "NET_CARBON_FLUX_TOTAL" in result.columns
+
+
+class TestNetOnFixture:
+    """Net flux on the committed Alabama subset (GRM evaluation 12403)."""
+
+    def test_net_is_net_growth_minus_removals(self, fiadb_fixture):
+        """Mortality is reported but not subtracted (#196)."""
+        from pyfia import growth, removals
+
+        fiadb_fixture.clip_by_evalid(12403)
+        flux = carbon_flux(fiadb_fixture, tree_type="al", include_components=True)
+        net_growth = growth(fiadb_fixture, tree_type="al", measure="biomass")
+        removed = removals(fiadb_fixture, tree_type="al", measure="biomass")
+
+        expected = (
+            net_growth["GROWTH_TOTAL"][0] - removed["REMOVALS_TOTAL"][0]
+        ) * CARBON_FRACTION
+        assert flux["NET_CARBON_FLUX_TOTAL"][0] == pytest.approx(expected)
+        assert flux["MORT_CARBON_TOTAL"][0] > 0
+        assert flux["NET_CARBON_FLUX_TOTAL_SE"][0] > 0
+
+    def test_grouped_net_se_is_per_group(self, fiadb_fixture):
+        fiadb_fixture.clip_by_evalid(12403)
+        result = carbon_flux(fiadb_fixture, tree_type="al", grp_by="OWNGRPCD")
+
+        assert len(result) > 1
+        assert result["NET_CARBON_FLUX_TOTAL_SE"].null_count() == 0
+        assert (result["NET_CARBON_FLUX_TOTAL_SE"] >= 0).all()

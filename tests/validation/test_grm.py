@@ -545,6 +545,55 @@ class TestGRMAllLive5Inches:
         )
 
 
+class TestGRMGrowingStockBiomass:
+    """Aboveground biomass of growing-stock removals and mortality (#172).
+
+    ``tree_type="gs"`` is the default. EVALIDator's growing-stock attributes
+    (snums 370, 336 on forest land and 373, 339 on timberland) sum
+    ``TREE_GRM_MIDPT.DRYBIO_AG / 2000`` over the ``SUBP_*_GS_*`` columns of
+    growing-stock trees at least 5 inches, which is what
+    ``measure="biomass"`` computes.
+    """
+
+    @pytest.mark.parametrize(
+        "estimator, land_type, snum",
+        [
+            (removals, "forest", 370),
+            (removals, "timber", 373),
+            (mortality, "forest", 336),
+            (mortality, "timber", 339),
+        ],
+        ids=[
+            "removals-forest",
+            "removals-timber",
+            "mortality-forest",
+            "mortality-timber",
+        ],
+    )
+    def test_biomass(self, fia_db, evalidator_client, estimator, land_type, snum):
+        with FIA(fia_db) as db:
+            db.clip_by_evalid(GEORGIA_EVALID_GRM)
+            result = estimator(
+                db, land_type=land_type, tree_type="gs", measure="biomass"
+            )
+        total_col = next(c for c in result.columns if c.endswith("_TOTAL"))
+
+        ev = evalidator_client.get_custom_estimate(
+            snum=snum,
+            state_code=GEORGIA_STATE_CODE,
+            year=GEORGIA_YEAR,
+            units="dry short tons/year",
+            estimate_type="growing-stock aboveground biomass",
+        )
+        print(f"\n  pyFIA: {result[total_col][0]:,.1f}  EVALIDator: {ev.estimate:,.1f}")
+        assert values_match(result[total_col][0], ev.estimate), (
+            f"pyFIA {result[total_col][0]} vs EVALIDator {ev.estimate}"
+        )
+        assert se_values_match(
+            result[f"{total_col}_SE"][0], ev.sampling_error, rel_tol=1e-6
+        )
+
+
 def woodland_domain(fia_db) -> str | None:
     """A tree_domain leaving out woodland species (REF_SPECIES.WOODLAND = 'Y').
 

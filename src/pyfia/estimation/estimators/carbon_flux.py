@@ -237,7 +237,14 @@ def _net_biomass_se(db: str | FIA, config: dict[str, Any]) -> pl.DataFrame:
             )
         )
         if all_plots is None:
-            all_plots = estimator._get_stratification_data().unique().collect()
+            # One row per plot: the columns the GRM variance uses, as in grm_base
+            strat_data = estimator._get_stratification_data()
+            strat_schema = strat_data.collect_schema().names()
+            bp_cols = ["ESTN_UNIT_CN", "STRATUM_WGT", "AREA_USED", "P2POINTCNT"]
+            select_cols = ["PLT_CN", "STRATUM_CN", "EXPNS"] + [
+                c for c in bp_cols if c in strat_schema
+            ]
+            all_plots = strat_data.select(select_cols).unique().collect()
 
     if all_plots is None:
         return pl.DataFrame(schema={"NET_TOTAL_SE": pl.Float64})
@@ -519,8 +526,13 @@ def _grouped_flux(
     # Variance: SE of the net value, from per-plot net biomass
     if variance:
         if net_se is not None and not net_se.is_empty():
+            # Align the SE's group columns to the result's dtypes for the join
             net_se = net_se.with_columns(
-                [pl.col(c).cast(pl.Int64) for c in group_cols if c in net_se.columns]
+                [
+                    pl.col(c).cast(result.schema[c])
+                    for c in group_cols
+                    if c in net_se.columns and c in result.columns
+                ]
             ).with_columns(
                 (pl.col("NET_TOTAL_SE") * CARBON_FRACTION).alias(
                     "NET_CARBON_FLUX_TOTAL_SE"

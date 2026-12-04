@@ -1464,8 +1464,11 @@ class FIA:
         """
         Estimate annual net carbon flux.
 
-        Calculates net carbon sequestration as:
-            Net Carbon Flux = Growth_carbon - Mortality_carbon - Removals_carbon
+        Calculates net carbon sequestration as net growth less removals:
+            Net Carbon Flux = Growth_carbon - Removals_carbon
+
+        Growth is net growth, which already deducts mortality, so mortality
+        is not subtracted again.
 
         Positive values indicate net carbon sequestration (carbon sink).
         Negative values indicate net carbon emission (carbon source).

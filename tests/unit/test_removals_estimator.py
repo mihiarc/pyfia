@@ -95,20 +95,25 @@ class TestCalculateValues:
         assert result["REMV_ANNUAL"][2] == 125.0
 
     def test_biomass_measure(self, mock_db):
-        """Biomass removals = TPA_UNADJ * (DRYBIO_BOLE + DRYBIO_BRANCH) * LBS_TO_SHORT_TONS."""
+        """Biomass removals = TPA_UNADJ * DRYBIO_AG * LBS_TO_SHORT_TONS (#172).
+
+        Aboveground biomass, as EVALIDator; bole wood and branches alone
+        leave out bole bark, stump and top.
+        """
         config = {"measure": "biomass"}
         estimator = RemovalsEstimator(mock_db, config)
 
         data = pl.DataFrame(
             {
                 "TPA_UNADJ": [4.0],
+                "DRYBIO_AG": [1800.0],
                 "DRYBIO_BOLE": [1000.0],
                 "DRYBIO_BRANCH": [500.0],
             }
         ).lazy()
 
         result = estimator.calculate_values(data).collect()
-        expected = 4.0 * (1000.0 + 500.0) * LBS_TO_SHORT_TONS
+        expected = 4.0 * 1800.0 * LBS_TO_SHORT_TONS
         assert abs(result["REMV_ANNUAL"][0] - expected) < 1e-10
 
     def test_count_measure(self, mock_db):
@@ -192,8 +197,7 @@ class TestCalculateValues:
         data = pl.DataFrame(
             {
                 "TPA_UNADJ": [1.0],
-                "DRYBIO_BOLE": [2000.0],
-                "DRYBIO_BRANCH": [0.0],
+                "DRYBIO_AG": [2000.0],
             }
         ).lazy()
 

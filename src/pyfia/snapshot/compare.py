@@ -575,8 +575,8 @@ def _render(report: dict[str, Any], max_tables: int | None) -> str:
         for d in db["differ"]:
             lines.append(
                 f"- {d['state']}: the database files differ (pyFIA "
-                f"{d['before_pyfia']} → {d['after_pyfia']}); every build "
-                "stamps its own time, so files differ even when the data agree"
+                f"{d['before_pyfia']} → {d['after_pyfia']}); two builds of the "
+                "same data differ byte for byte, so compare the rows above"
             )
         if db["missing"]:
             lines.append(f"- In only one snapshot: {', '.join(db['missing'])}")

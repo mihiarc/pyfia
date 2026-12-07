@@ -86,6 +86,9 @@ dev = [
 ]
 all = ["pyfia[spatial,pandas,dev]"]
 
+[project.scripts]
+pyfia-snapshot = "pyfia.snapshot.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/mihiarc/pyfia"
 Documentation = "https://pyfia.mintlify.app"

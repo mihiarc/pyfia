@@ -18,6 +18,7 @@ import shutil
 import tempfile
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import requests
 from rich.progress import (
@@ -81,6 +82,10 @@ class DataMartClient:
         self.max_retries = max_retries
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": "pyFIA/1.0 (download client)"})
+        # One record per file downloaded, in download order: where it came
+        # from, what DataMart said about it and its checksum. download()
+        # stamps these into the database it builds.
+        self.archives: list[dict[str, Any]] = []
 
     def _build_csv_url(self, state: str, table: str) -> str:
         """
@@ -166,6 +171,7 @@ class DataMartClient:
                 # file at the canonical path that downstream code would treat
                 # as complete.
                 tmp_path = dest_path.with_name(dest_path.name + ".part")
+                digest = hashlib.sha256()
                 try:
                     if show_progress and total_size > 0:
                         with Progress(
@@ -186,6 +192,7 @@ class DataMartClient:
                                 ):
                                     if chunk:
                                         f.write(chunk)
+                                        digest.update(chunk)
                                         progress.update(task, advance=len(chunk))
                     else:
                         # No progress bar (small file or progress disabled)
@@ -195,6 +202,7 @@ class DataMartClient:
                             ):
                                 if chunk:
                                     f.write(chunk)
+                                    digest.update(chunk)
 
                     tmp_path.replace(dest_path)
                 except BaseException:
@@ -203,6 +211,9 @@ class DataMartClient:
                     raise
 
                 logger.debug(f"Downloaded {url} to {dest_path}")
+                self._record_archive(
+                    url, dest_path, response.headers, digest.hexdigest()
+                )
                 return dest_path
 
             except requests.exceptions.RequestException as e:
@@ -220,6 +231,56 @@ class DataMartClient:
 
         # Should not reach here, but just in case
         raise NetworkError(f"Download failed: {last_error}", url=url)
+
+    def _datamart_headers(self, headers: Any) -> dict[str, Any]:
+        """DataMart's Last-Modified, Content-Length and ETag for a file."""
+        return {
+            "last_modified": _header(headers, "Last-Modified"),
+            "content_length": _int_or_none(_header(headers, "Content-Length")),
+            "etag": _header(headers, "ETag"),
+        }
+
+    def _record_archive(self, url: str, path: Path, headers: Any, sha256: str) -> None:
+        """
+        Append a provenance record for a downloaded file to ``self.archives``.
+
+        The record holds DataMart's headers when the download started and,
+        from a HEAD request, when it finished, so a file DataMart rewrote
+        mid-download shows ``unchanged_during_download`` False. A ZIP's
+        member sizes and CRC-32s are recorded too: they identify each
+        table's content without unpacking the archive.
+        """
+        record: dict[str, Any] = {
+            "url": url,
+            "datamart_before": self._datamart_headers(headers),
+            "bytes": path.stat().st_size,
+            "sha256": sha256,
+        }
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as zf:
+                infos = zf.infolist()
+            record["members"] = {i.filename: i.file_size for i in infos}
+            record["members_crc32"] = {i.filename: f"{i.CRC:08x}" for i in infos}
+        try:
+            head = self.session.head(url, timeout=30, allow_redirects=True)
+            after: dict[str, Any] | None = (
+                self._datamart_headers(head.headers)
+                if getattr(head, "status_code", None) == 200
+                else None
+            )
+        except requests.exceptions.RequestException:
+            after = None
+        record["datamart_after"] = after
+        before = record["datamart_before"]
+        record["unchanged_during_download"] = (
+            None
+            if after is None or before["last_modified"] is None
+            else (
+                before["last_modified"] == after["last_modified"]
+                and before["content_length"] == after["content_length"]
+            )
+        )
+        self.archives.append(record)
 
     def _extract_zip(
         self, zip_path: Path, extract_dir: Path, show_progress: bool = True
@@ -642,3 +703,22 @@ class DataMartClient:
             )
 
         return downloaded
+
+
+def _header(headers: Any, name: str) -> str | None:
+    """A response header's value, matched without regard to case."""
+    try:
+        items = headers.items()
+    except AttributeError:
+        return None
+    for key, value in items:
+        if isinstance(key, str) and key.lower() == name.lower():
+            return value if isinstance(value, str) else None
+    return None
+
+
+def _int_or_none(value: str | None) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except ValueError:
+        return None

@@ -29,6 +29,7 @@ uv run --with mdxify mdxify \
   pyfia.core.fia \
   pyfia.core.settings \
   pyfia.downloader \
+  pyfia.snapshot \
   pyfia.reference \
   pyfia.evalidator \
   --output-dir docs/api --docstring-style numpy --format mdx --no-update-nav \
@@ -41,7 +42,9 @@ rm -f \
   docs/api/pyfia-downloader-exceptions.mdx \
   docs/api/pyfia-downloader-tables.mdx \
   docs/api/pyfia-evalidator-__init__.mdx \
-  docs/api/pyfia-evalidator-estimate_types.mdx
+  docs/api/pyfia-evalidator-estimate_types.mdx \
+  docs/api/pyfia-snapshot-cli.mdx \
+  docs/api/pyfia-snapshot-__main__.mdx
 
 # The downloader package page comes out titled "__init__"; give it a clean
 # name/slug ("Data Download") so the nav and URL read well.
@@ -50,6 +53,14 @@ if [ -f docs/api/pyfia-downloader-__init__.mdx ]; then
       -e 's/^sidebarTitle: __init__/sidebarTitle: Data Download/' \
       docs/api/pyfia-downloader-__init__.mdx > docs/api/pyfia-downloader.mdx
   rm -f docs/api/pyfia-downloader-__init__.mdx
+fi
+
+# Likewise the snapshot package page: "Snapshots".
+if [ -f docs/api/pyfia-snapshot-__init__.mdx ]; then
+  sed -e 's/^title: __init__/title: Snapshots/' \
+      -e 's/^sidebarTitle: __init__/sidebarTitle: Snapshots/' \
+      docs/api/pyfia-snapshot-__init__.mdx > docs/api/pyfia-snapshot.mdx
+  rm -f docs/api/pyfia-snapshot-__init__.mdx
 fi
 
 # Friendlier nav titles for the non-function reference pages (estimator pages
@@ -67,6 +78,10 @@ retitle pyfia-intervals         "Remeasurement Intervals"
 retitle pyfia-stand_metrics     "Stand Metrics"
 retitle pyfia-evalidator-client  "EVALIDator Client"
 retitle pyfia-evalidator-validation "Validation"
+retitle pyfia-downloader-provenance "Download provenance"
+retitle pyfia-snapshot-build     "Snapshot build"
+retitle pyfia-snapshot-compare   "Snapshot check and diff"
+retitle pyfia-snapshot-datamart  "DataMart signals"
 
 # Strip any carbon-named method/function sections that leak in via class pages
 # (e.g. FIA.carbon_flux, EVALIDatorClient.get_carbon). The NSVB carbon module is

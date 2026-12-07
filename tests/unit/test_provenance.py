@@ -26,6 +26,7 @@ class TestProvenance:
         assert stamp["database_bytes"] == fiadb_fixture_path.stat().st_size
         assert stamp["database_modified"].endswith("+00:00")
         assert stamp["database_sha256"] is None
+        assert stamp["datamart_files"] is None  # built before the stamp
 
     def test_clipped_with_checksum(self, fiadb_fixture_path):
         with FIA(str(fiadb_fixture_path)) as db:

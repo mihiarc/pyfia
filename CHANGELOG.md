@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`download()` stamps where its data came from** into every database it builds, as the table `PYFIA_PROVENANCE`: each DataMart file's URL, Last-Modified date, size and ETag (at the start and end of the download), SHA-256, and each archived table's size and CRC-32, with the pyFIA version and build time. DataMart can change data within a FIADB release without changing the release label, so this identifies the data a database holds. `pyfia.downloader.read_provenance()` reads it, and `FIA.provenance()` reports the files as `datamart_files`.
+- **`pyfia.snapshot` and the `pyfia-snapshot` command** build dated, immutable FIADB snapshots (`<root>/<release>/<date>/<ST>.duckdb` with a `manifest.json`) and check FIA DataMart for changes since a snapshot or an earlier check: the FIADB release, each state's evaluation groups, FIA's update history, and the size and CRC-32 of every table in every state's archive, read from the archive's ZIP directory with one range request. `pyfia-snapshot diff` compares two snapshots.
+- **A weekly DataMart watch** (`.github/workflows/datamart-watch.yml`) runs the check against all states and opens or comments on a `datamart-change` issue when DataMart changes.
+
 ### Changed
 - **`removals()` and `mortality()` with `measure="biomass"` return aboveground biomass** (`DRYBIO_AG`) from `TREE_GRM_MIDPT` (#172). They summed `DRYBIO_BOLE + DRYBIO_BRANCH`, bole wood and branches, which leaves out bole bark, stump and top. `growth(measure="biomass")` already used `DRYBIO_AG`. On Georgia EVALID 132303 with `land_type="forest"`, all-live removals are 38,129,439.8 dry tons/yr (was 29,093,738.1) and mortality 19,089,365.1 (was 13,154,440.8), equal to EVALIDator snums 369 and 335 with their SEs; with `tree_type="al5"` they equal snums 2674 and 2637. **Biomass totals of removals and mortality increase**, and so do the mortality and removals components of `carbon_flux()` (its net, see Fixed). With `tree_type="gs"` they equal snums 370 and 336 (forest land) and 373 and 339 (timberland).
 

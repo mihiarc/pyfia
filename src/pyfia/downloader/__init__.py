@@ -49,6 +49,11 @@ from pyfia.downloader.exceptions import (
     StateNotFoundError,
     TableNotFoundError,
 )
+from pyfia.downloader.provenance import (
+    PROVENANCE_TABLE,
+    read_provenance,
+    write_provenance,
+)
 from pyfia.downloader.tables import (
     ALL_TABLES,
     COMMON_TABLES,
@@ -96,6 +101,9 @@ __all__ = [
     "NetworkError",
     "ChecksumError",
     "InsufficientSpaceError",
+    # Provenance
+    "PROVENANCE_TABLE",
+    "read_provenance",
     # Tables
     "COMMON_TABLES",
     "REFERENCE_TABLES",
@@ -487,6 +495,13 @@ def download(
     - Large states (CA, TX) may have TREE tables >1GB compressed
     - First download may take several minutes depending on connection
     - Downloaded data is cached locally to avoid re-downloading
+    - The database records where its data came from in the table
+      ``PYFIA_PROVENANCE``: one row per downloaded file with its URL,
+      DataMart's Last-Modified date, size and ETag, the file's SHA-256, each
+      archived table's size and CRC-32, and the pyFIA version and build time.
+      DataMart can change data within a FIADB release without changing the
+      release label, so this is what identifies the data a database holds.
+      Read it with :func:`pyfia.downloader.read_provenance`.
     """
     # Normalize states to list
     if isinstance(states, str):
@@ -502,6 +517,8 @@ def download(
         data_dir = Path(dir).expanduser()
 
     data_dir.mkdir(parents=True, exist_ok=True)
+
+    call = f"pyfia.download({validated_states!r}, common={common!r}, tables={tables!r})"
 
     # Create client and cache
     client = DataMartClient()
@@ -519,6 +536,7 @@ def download(
             force=force,
             show_progress=show_progress,
             use_cache=use_cache,
+            call=call,
         )
     else:
         return _download_multi_state(
@@ -531,6 +549,7 @@ def download(
             force=force,
             show_progress=show_progress,
             use_cache=use_cache,
+            call=call,
         )
 
 
@@ -544,6 +563,7 @@ def _download_single_state(
     force: bool,
     show_progress: bool,
     use_cache: bool,
+    call: str = "",
 ) -> Path:
     """Download FIA data for a single state."""
     state_dir = data_dir / state.lower()
@@ -625,6 +645,8 @@ def _download_single_state(
             show_progress=show_progress,
         )
 
+    write_provenance(duckdb_path, client.archives, call)
+
     # Fail loudly (and discard) rather than caching a database that is missing
     # its reference tables.
     _verify_reference_tables_or_discard(duckdb_path, state)
@@ -653,6 +675,7 @@ def _download_multi_state(
     force: bool,
     show_progress: bool,
     use_cache: bool,
+    call: str = "",
 ) -> Path:
     """Download and merge FIA data for multiple states."""
     # Create merged database name
@@ -735,6 +758,8 @@ def _download_multi_state(
         output_path.unlink(missing_ok=True)
         raise
     conn.close()
+
+    write_provenance(output_path, client.archives, call)
 
     # Fail loudly (and discard) rather than caching a database that is missing
     # its reference tables.

@@ -1,0 +1,69 @@
+---
+title: Download provenance
+sidebarTitle: Download provenance
+---
+
+# `pyfia.downloader.provenance`
+
+
+
+Provenance stamped into every database ``download()`` builds.
+
+FIA DataMart can change FIADB data within a release without changing the
+release label, and it publishes no checksums. A database built from DataMart
+therefore records where each of its files came from: the URL, DataMart's
+Last-Modified date, size and ETag, the file's SHA-256, and each archived
+table's size and CRC-32. The record lives in the database as the table
+``PYFIA_PROVENANCE``, one row per downloaded file, so it travels with the
+file wherever it is copied.
+
+References
+----------
+- FIA DataMart: https://apps.fs.usda.gov/fia/datamart/datamart.html
+
+
+## Functions
+
+### `write_provenance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/downloader/provenance.py#L45" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+
+```python
+write_provenance(db_path: Path, archives: list[dict[str, Any]], call: str) -> None
+```
+
+
+Write the ``PYFIA_PROVENANCE`` table into a built database.
+
+**Args:**
+- `db_path`: The DuckDB database ``download()`` built.
+- `archives`: The records \:class\:`~pyfia.downloader.client.DataMartClient` kept in
+``archives``, one per downloaded file.
+- `call`: The ``download()`` call that built the database, as text.
+
+
+### `read_provenance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/downloader/provenance.py#L101" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+
+```python
+read_provenance(db_path: str | Path) -> list[dict[str, Any]] | None
+```
+
+
+Read the download provenance stamped into a database.
+
+**Args:**
+- `db_path`: A DuckDB database built by \:func\:`pyfia.download`.
+
+**Returns:**
+- One record per file the database was built from, in the shape
+:class:`~pyfia.downloader.client.DataMartClient` records them
+(``url``, ``datamart_before``, ``bytes``, ``sha256``, ``members``,
+``members_crc32``, ``datamart_after``, ``unchanged_during_download``),
+plus ``pyfia_version``, ``built_utc`` and ``download_call``. None if
+the database has no ``PYFIA_PROVENANCE`` table (built before pyFIA
+stamped provenance, or not by ``download()``).
+
+
+**Examples:**
+
+>>> from pyfia.downloader.provenance import read_provenance
+>>> for a in read_provenance("ri.duckdb"):
+...     print(a["url"], a["datamart_before"]["last_modified"], a["sha256"])

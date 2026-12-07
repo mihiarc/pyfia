@@ -293,6 +293,10 @@ class FIA:
               ISO 8601 in UTC
             - **database_sha256** : str or None - file SHA-256 when
               ``checksum=True``
+            - **datamart_files** : list of dict or None - the DataMart files
+              :func:`pyfia.download` built the database from, each with
+              ``url``, ``last_modified`` (DataMart's date for the file) and
+              ``sha256``; None if the database carries no download stamp
 
         Examples
         --------
@@ -319,6 +323,19 @@ class FIA:
         except Exception:  # table missing in this database
             fiadb_version = None
 
+        try:
+            stamp = self._reader.read_table(
+                "PYFIA_PROVENANCE",
+                columns=["URL", "LAST_MODIFIED", "SHA256"],
+                lazy=False,
+            )
+            datamart_files: list[dict[str, object]] | None = [
+                {"url": u, "last_modified": m, "sha256": h}
+                for u, m, h in stamp.iter_rows()
+            ]
+        except Exception:  # built before pyFIA stamped downloads
+            datamart_files = None
+
         database_bytes = database_modified = database_sha256 = None
         if isinstance(self.db_path, Path):
             stat = self.db_path.stat()
@@ -342,6 +359,7 @@ class FIA:
             "database_bytes": database_bytes,
             "database_modified": database_modified,
             "database_sha256": database_sha256,
+            "datamart_files": datamart_files,
         }
 
     def _single_evalid(self) -> int | None:

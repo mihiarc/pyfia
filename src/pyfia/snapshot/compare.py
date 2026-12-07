@@ -109,7 +109,7 @@ def load_reference(path: str | Path) -> dict[str, Any]:
     """
     data: dict[str, Any] = json.loads(Path(path).read_text())
     if data.get("kind") == OBSERVATION_KIND:
-        data.setdefault("label", f"observation of {data.get('observed_utc', '?')}")
+        data.setdefault("label", "the earlier observation")
         return data
     if "states" in data and "fiadb_versions" in data:
         return observation_from_manifest(data)
@@ -439,6 +439,8 @@ def render_markdown(report: dict[str, Any]) -> str:
     sig = report["signals"]
     before, after = report["before"], report["after"]
     head = "DataMart changed" if report["changed"] else "No change on DataMart"
+    if before.get("label", "").startswith("nothing earlier"):
+        head = "DataMart observed; nothing earlier to compare with"
     if before.get("label", "").startswith("snapshot") and after.get(
         "label", ""
     ).startswith("snapshot"):

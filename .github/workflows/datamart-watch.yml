@@ -1,0 +1,130 @@
+name: DataMart watch
+
+# FIA DataMart can change FIADB data within a release without changing the
+# release label, and it sends no notices. Each week this compares what
+# DataMart publishes with last week's observation (pyfia-snapshot check):
+# the release, every state's evaluation groups, FIA's update history, and the
+# size and CRC-32 of every table in every state's archive. A change opens an
+# issue labelled datamart-change, or comments on the open one. The
+# observation is kept on its own branch, never on main.
+
+on:
+  schedule:
+    - cron: "17 13 * * 1" # Mondays, 13:17 UTC
+  workflow_dispatch:
+    inputs:
+      notify:
+        description: "Open or update the issue when DataMart changed"
+        type: boolean
+        default: true
+      baseline_branch:
+        description: "Branch that keeps the observation between runs"
+        type: string
+        default: datamart-watch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: datamart-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the observation to the baseline branch
+      issues: write # open or comment on the datamart-change issue
+    env:
+      BASELINE_BRANCH: ${{ inputs.baseline_branch || 'datamart-watch' }}
+      NOTIFY: ${{ github.event_name == 'schedule' || inputs.notify }}
+      ASSIGNEE: mihiarc
+      LABEL: datamart-change
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install pyFIA
+        run: uv sync
+
+      - name: Fetch last week's observation
+        run: |
+          ref="refs/remotes/origin/$BASELINE_BRANCH"
+          if git fetch --depth=1 origin "+refs/heads/$BASELINE_BRANCH:$ref"; then
+            git show "$ref:baseline.json" > "$RUNNER_TEMP/baseline.json"
+            echo "Comparing with the observation on $BASELINE_BRANCH"
+          else
+            echo "No $BASELINE_BRANCH branch yet: this run records the first observation"
+          fi
+
+      - name: Check DataMart
+        id: check
+        run: |
+          against=()
+          if [ -s "$RUNNER_TEMP/baseline.json" ]; then
+            against=(--against "$RUNNER_TEMP/baseline.json")
+          fi
+          uv run pyfia-snapshot check "${against[@]}" \
+            --save-observation "$RUNNER_TEMP/observation.json" \
+            --json "$RUNNER_TEMP/report.json" \
+            --markdown "$RUNNER_TEMP/report.md"
+          uv run python - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          report = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "report.json")))
+          print(f"changed={str(report['changed']).lower()}")
+          print(f"unread={len(report.get('errors') or {})}")
+          EOF
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the issue
+        if: steps.check.outputs.changed == 'true' && env.NOTIFY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$RUNNER_TEMP/issue.md"
+          {
+            cat "$RUNNER_TEMP/report.md"
+            echo
+            echo "From the [DataMart watch run]($RUN_URL). Whether a change calls for a new snapshot depends on the tables and states you read."
+          } > "$body"
+          gh label create "$LABEL" --color FBCA04 \
+            --description "FIADB changed on FIA DataMart" 2>/dev/null || true
+          open=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$body"
+          else
+            gh issue create --title "FIADB changed on DataMart ($(date -u +%F))" \
+              --label "$LABEL" --assignee "$ASSIGNEE" --body-file "$body"
+          fi
+
+      - name: Save this observation for next week
+        run: |
+          cp "$RUNNER_TEMP/observation.json" "$RUNNER_TEMP/keep.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ref="refs/remotes/origin/$BASELINE_BRANCH"
+          if git rev-parse -q --verify "$ref" >/dev/null; then
+            git switch -C "$BASELINE_BRANCH" "$ref"
+          else
+            git switch --orphan "$BASELINE_BRANCH"
+          fi
+          cp "$RUNNER_TEMP/keep.json" baseline.json
+          cat > README.md <<'EOF'
+          # DataMart watch baseline
+
+          `baseline.json` is the latest weekly observation of FIA DataMart, written by
+          the `DataMart watch` workflow on `main` (`pyfia-snapshot check --save-observation`).
+          Each commit on this branch is one week's observation. Don't merge this branch.
+          EOF
+          git add baseline.json README.md
+          git commit -q -m "DataMart observation $(date -u +%FT%TZ)"
+          git push -q origin "HEAD:refs/heads/$BASELINE_BRANCH"
+
+      - name: Fail if DataMart couldn't be read
+        if: steps.check.outputs.unread != '0'
+        run: |
+          echo "::error::Some DataMart signals couldn't be read; see the step summary. Last week's values were kept for them."
+          exit 1

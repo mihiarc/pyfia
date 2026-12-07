@@ -70,7 +70,10 @@ def observation_from_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
                 "members_crc32": a.get("members_crc32"),
             }
             if key == st:
-                since[st] = _http_date(record["last_modified"]) or ""
+                since[st] = (
+                    _http_date(record["last_modified"])
+                    or str(manifest.get("created_utc") or "")[:10]
+                )
             # Each state's build downloaded the reference archive; keep the
             # newest copy.
             old = archives.get(key)
@@ -264,11 +267,14 @@ def compare(
     elif before.get("update_history") is not None:
         seen = {(e["statecd"], e["date"], e["notes"]) for e in before["update_history"]}
         wanted = set(scope)
+        # Entries for codes pyFIA doesn't map to a state (FM, MH, PW) belong
+        # to no state's scope, so they're reported only for a whole check.
+        everything = states is None
         new = [
             e
             for e in a_hist
             if (e["statecd"], e["date"], e["notes"]) not in seen
-            and (e["state"] in wanted or e["state"] is None)
+            and (e["state"] in wanted or (e["state"] is None and everything))
         ]
         signals["update_history"] = {
             "status": CHANGED if new else NO_CHANGE,
@@ -360,7 +366,7 @@ def diff_manifests(
     scope = (
         sorted(s.upper() for s in states)
         if states
-        else sorted(set(b_states) & set(a_states))
+        else sorted(set(b_states) | set(a_states))
     )
     report = compare(
         observation_from_manifest(before), observation_from_manifest(after), scope
@@ -434,16 +440,37 @@ def _states_phrase(states: list[str]) -> str:
     return f"{len(states)} states ({', '.join(states)})"
 
 
-def render_markdown(report: dict[str, Any]) -> str:
-    """The report as Markdown, for a terminal, an issue or a PR comment."""
+def render_markdown(report: dict[str, Any], limit: int | None = None) -> str:
+    """
+    The report as Markdown, for a terminal, an issue or a PR comment.
+
+    Parameters
+    ----------
+    report : dict
+        A :func:`compare` or :func:`diff_manifests` report.
+    limit : int, optional
+        Most characters to return. A longer report lists at most ten changed
+        tables per archive, and if it is still too long it is cut short with
+        a note; GitHub, for one, refuses an issue over 65,536 characters.
+    """
+    text = _render(report, max_tables=None)
+    if limit is None or len(text) <= limit:
+        return text
+    text = _render(report, max_tables=10)
+    if len(text) <= limit:
+        return text
+    note = "\n\n*The report was cut short here; the full report is in the JSON.*\n"
+    return text[: limit - len(note)] + note
+
+
+def _render(report: dict[str, Any], max_tables: int | None) -> str:
     sig = report["signals"]
     before, after = report["before"], report["after"]
     head = "DataMart changed" if report["changed"] else "No change on DataMart"
-    if before.get("label", "").startswith("nothing earlier"):
+    b_label, a_label = before.get("label") or "", after.get("label") or ""
+    if b_label.startswith("nothing earlier"):
         head = "DataMart observed; nothing earlier to compare with"
-    if before.get("label", "").startswith("snapshot") and after.get(
-        "label", ""
-    ).startswith("snapshot"):
+    if b_label.startswith("snapshot") and a_label.startswith("snapshot"):
         head = (
             "The snapshots differ"
             if report["changed"]
@@ -452,8 +479,8 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines = [
         f"## {head}",
         "",
-        f"Compared {after.get('label')} ({after.get('observed_utc')}) with "
-        f"{before.get('label')}"
+        f"Compared {a_label or 'DataMart now'} ({after.get('observed_utc')}) with "
+        f"{b_label or 'the reference'}"
         + (f" ({before['observed_utc']})" if before.get("observed_utc") else "")
         + f", for {_states_phrase(report['states'])}.",
         "",
@@ -511,7 +538,8 @@ def render_markdown(report: dict[str, Any]) -> str:
                 f" → {c['after_last_modified']}; compared by {c['compared_by']})"
             )
             lines.append("")
-            for t in c["tables"]:
+            shown = c["tables"] if max_tables is None else c["tables"][:max_tables]
+            for t in shown:
                 if t["change"] == "changed" and t["before_bytes"] == t["after_bytes"]:
                     lines.append(
                         f"- {t['table']}: content changed, same size ({_fmt_bytes(t['after_bytes'])} bytes)"
@@ -522,6 +550,8 @@ def render_markdown(report: dict[str, Any]) -> str:
                     )
                 else:
                     lines.append(f"- {t['table']}: {t['change']}")
+            if len(shown) < len(c["tables"]):
+                lines.append(f"- and {len(c['tables']) - len(shown)} more tables")
             lines.append("")
     if tb.get("rewritten_unchanged"):
         lines += [

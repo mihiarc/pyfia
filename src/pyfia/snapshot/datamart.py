@@ -287,6 +287,11 @@ class _RemoteFile(io.RawIOBase):
                 return n
         end = min(self.size, self.pos + max(n, _TAIL_BYTES)) - 1
         r = self._range(f"bytes={self.pos}-{end}")
+        m = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", r.headers.get("Content-Range", ""))
+        if not m or int(m.group(1)) != self.pos or len(r.content) < n:
+            raise DataMartError(
+                f"{self.url}: range reply doesn't hold bytes {self.pos}-{end}"
+            )
         self.chunks.append((self.pos, r.content))
         return self.readinto(b)
 
@@ -380,8 +385,8 @@ def observe(
     def read(key: str) -> tuple[str, dict[str, Any] | None, str | None]:
         try:
             return key, read_archive(key, session), None
-        except (DataMartError, zipfile.BadZipFile) as e:
-            return key, None, str(e)
+        except (DataMartError, zipfile.BadZipFile, ValueError, OSError) as e:
+            return key, None, str(e) or type(e).__name__
 
     archives: dict[str, Any] = {}
     with ThreadPoolExecutor(max_workers=max_workers) as pool:

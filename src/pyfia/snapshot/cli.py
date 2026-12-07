@@ -67,6 +67,11 @@ def main(argv: list[str] | None = None) -> int:
     p_check.add_argument("--json", help="write the report as JSON here")
     p_check.add_argument("--markdown", help="write the report as Markdown here")
     p_check.add_argument(
+        "--markdown-limit",
+        type=int,
+        help="shorten the Markdown file to at most this many characters",
+    )
+    p_check.add_argument(
         "--save-observation",
         help="write what DataMart publishes now here, as the next check's baseline",
     )
@@ -120,7 +125,10 @@ def main(argv: list[str] | None = None) -> int:
 
     markdown = snapshot.render_markdown(report)
     _write(args.json, json.dumps(report, indent=1) + "\n")
-    _write(args.markdown, markdown)
+    limit = getattr(args, "markdown_limit", None)
+    _write(
+        args.markdown, snapshot.render_markdown(report, limit) if limit else markdown
+    )
     print(markdown)
     return 0
 

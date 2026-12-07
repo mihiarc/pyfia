@@ -105,7 +105,7 @@ Parse FIA's FIADB Update History page.
 
 
 
-### `read_archive` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/datamart.py#L294" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `read_archive` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/datamart.py#L299" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 read_archive(archive: str, session: requests.Session | None = None) -> dict[str, Any]
@@ -126,7 +126,7 @@ Only the archive's ZIP directory is fetched, by HTTP range request.
 name to CRC-32 as 8 hex digits), as the download stamp records them.
 
 
-### `observe` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/datamart.py#L331" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `observe` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/datamart.py#L336" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 observe(states: list[str] | None = None, session: requests.Session | None = None, max_workers: int = 4) -> dict[str, Any]

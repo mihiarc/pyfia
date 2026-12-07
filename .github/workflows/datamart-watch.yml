@@ -52,11 +52,19 @@ jobs:
       - name: Fetch last week's observation
         run: |
           ref="refs/remotes/origin/$BASELINE_BRANCH"
-          if git fetch --depth=1 origin "+refs/heads/$BASELINE_BRANCH:$ref"; then
+          # Exit code 2 means the branch doesn't exist; any other failure
+          # stops the run rather than treating it as a first observation.
+          status=0
+          git ls-remote --exit-code --heads origin "$BASELINE_BRANCH" >/dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
+            git fetch --depth=1 origin "+refs/heads/$BASELINE_BRANCH:$ref"
             git show "$ref:baseline.json" > "$RUNNER_TEMP/baseline.json"
             echo "Comparing with the observation on $BASELINE_BRANCH"
-          else
+          elif [ "$status" -eq 2 ]; then
             echo "No $BASELINE_BRANCH branch yet: this run records the first observation"
+          else
+            echo "::error::Couldn't reach origin to read $BASELINE_BRANCH (exit $status)"
+            exit 1
           fi
 
       - name: Check DataMart
@@ -66,17 +74,20 @@ jobs:
           if [ -s "$RUNNER_TEMP/baseline.json" ]; then
             against=(--against "$RUNNER_TEMP/baseline.json")
           fi
+          # The full report goes to the run's summary; the issue gets one
+          # shortened to fit GitHub's 65,536-character limit.
           uv run pyfia-snapshot check "${against[@]}" \
             --save-observation "$RUNNER_TEMP/observation.json" \
             --json "$RUNNER_TEMP/report.json" \
-            --markdown "$RUNNER_TEMP/report.md"
+            --markdown "$RUNNER_TEMP/report.md" --markdown-limit 60000 \
+            > "$RUNNER_TEMP/full-report.md"
           uv run python - <<'EOF' >> "$GITHUB_OUTPUT"
           import json, os
           report = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "report.json")))
           print(f"changed={str(report['changed']).lower()}")
           print(f"unread={len(report.get('errors') or {})}")
           EOF
-          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/full-report.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Open or update the issue
         if: steps.check.outputs.changed == 'true' && env.NOTIFY == 'true'
@@ -101,6 +112,9 @@ jobs:
           fi
 
       - name: Save this observation for next week
+        # A change that wasn't reported (notify off) keeps last week's
+        # baseline, so the next run reports it.
+        if: steps.check.outputs.changed != 'true' || env.NOTIFY == 'true'
         run: |
           cp "$RUNNER_TEMP/observation.json" "$RUNNER_TEMP/keep.json"
           git config user.name "github-actions[bot]"

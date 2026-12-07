@@ -542,3 +542,66 @@ class TestBuild:
         assert not (folder / "manifest.json").exists()
         partial = json.loads((folder / "manifest.partial.json").read_text())
         assert "FIADB_1.9.5.00" in partial["failed"]["RI"]
+
+
+# ---------------------------------------------------------------------------
+# Regressions from review
+# ---------------------------------------------------------------------------
+
+
+class TestReviewRegressions:
+    def test_render_without_labels(self):
+        report = compare(_now(), _now())  # raw observations carry no label
+        assert "No change on DataMart" in render_markdown(report)
+
+    def test_diff_reports_a_state_in_only_one_snapshot(self):
+        before, after = _manifest(), _manifest()
+        del after["states"]["TN"]
+        report = diff_manifests(before, after)
+        assert report["changed"] is True
+        assert report["databases"]["missing"] == ["TN"]
+        assert "In only one snapshot: TN" in render_markdown(report)
+
+    def test_unmapped_territories_stay_out_of_a_state_check(self):
+        palau = {
+            "statecd": 70,
+            "state": None,
+            "territory": "Palau",
+            "date": "2026-12-01",
+            "notes": "Addition of 702025 data",
+        }
+        before = _now()
+        after = _now(update_history=before["update_history"] + [palau])
+        assert compare(before, after, states=["RI"])["changed"] is False
+        assert compare(before, after)["signals"]["update_history"]["entries"] == [palau]
+
+    def test_archive_without_a_date_uses_the_snapshot_date(self):
+        manifest = _manifest()
+        manifest["states"]["TN"]["archives"][0]["datamart_before"]["last_modified"] = (
+            None
+        )
+        obs = observation_from_manifest(manifest)
+        assert obs["history_since"]["TN"] == "2026-11-20"
+
+    def test_long_report_fits_a_limit(self):
+        now = _now()
+        members = {f"TN_T{i:03d}.csv": i for i in range(300)}
+        now["archives"]["TN"]["members"] = members
+        report = compare(observation_from_manifest(_manifest()), now)
+        full = render_markdown(report)
+        short = render_markdown(report, limit=2000)
+        assert len(full) > 2000 >= len(short)
+        assert "more tables" in short or "cut short" in short
+
+    def test_short_range_reply_raises(self):
+        body = _big_zip()
+
+        class Short(_RangeSession):
+            def get(self, url, headers=None, **kwargs):
+                r = super().get(url, headers=headers, **kwargs)
+                if not headers["Range"].startswith("bytes=-"):
+                    r.content = r.content[:10]
+                return r
+
+        with pytest.raises(DataMartError, match="range reply"):
+            datamart.read_archive("RI", session=Short(body))

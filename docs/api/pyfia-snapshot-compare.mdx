@@ -31,7 +31,7 @@ built from. The manifest holds no update history; instead each state's
 logged on or after it may postdate the snapshot.
 
 
-### `load_reference` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L100" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `load_reference` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L103" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 load_reference(path: str | Path) -> dict[str, Any]
@@ -45,7 +45,7 @@ Read a snapshot manifest or a saved observation as an observation.
 ``pyfia-snapshot check --save-observation``.
 
 
-### `merge_for_baseline` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L119" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `merge_for_baseline` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L122" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 merge_for_baseline(new: dict[str, Any], old: dict[str, Any] | None) -> dict[str, Any]
@@ -59,7 +59,7 @@ value, so a failed request doesn't make next week's check report
 everything as new.
 
 
-### `compare` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L201" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `compare` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L204" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 compare(before: dict[str, Any], after: dict[str, Any], states: list[str] | None = None) -> dict[str, Any]
@@ -82,7 +82,7 @@ and what changed: ``release``, ``evaluations``, ``update_history``
 and ``tables``.
 
 
-### `diff_manifests` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L336" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `diff_manifests` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L342" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 diff_manifests(before: dict[str, Any], after: dict[str, Any], states: list[str] | None = None) -> dict[str, Any]
@@ -103,11 +103,17 @@ from, without the update history (manifests don't hold it), plus
 databases, and ``databases``: states whose database file differs.
 
 
-### `render_markdown` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L437" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `render_markdown` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L443" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
-render_markdown(report: dict[str, Any]) -> str
+render_markdown(report: dict[str, Any], limit: int | None = None) -> str
 ```
 
 
 The report as Markdown, for a terminal, an issue or a PR comment.
+
+**Args:**
+- `report`: A \:func\:`compare` or \:func\:`diff_manifests` report.
+- `limit`: Most characters to return. A longer report lists at most ten changed
+tables per archive, and if it is still too long it is cut short with
+a note; GitHub, for one, refuses an issue over 65,536 characters.

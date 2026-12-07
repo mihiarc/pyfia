@@ -263,7 +263,11 @@ class DataMartClient:
             record["members_crc32"] = {i.filename: f"{i.CRC:08x}" for i in infos}
         try:
             head = self.session.head(url, timeout=30, allow_redirects=True)
-            after: dict[str, Any] | None = self._datamart_headers(head.headers)
+            after: dict[str, Any] | None = (
+                self._datamart_headers(head.headers)
+                if getattr(head, "status_code", None) == 200
+                else None
+            )
         except requests.exceptions.RequestException:
             after = None
         record["datamart_after"] = after

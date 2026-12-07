@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-07
+
+pyFIA now records where a database's data came from, builds dated FIADB
+snapshots and checks FIA DataMart for changes, because DataMart can change
+data within a release without changing its label. Removals and mortality
+report aboveground biomass, and `carbon_flux()` no longer subtracts mortality
+twice.
+
 ### Added
 - **`download()` stamps where its data came from** into every database it builds, as the table `PYFIA_PROVENANCE`: each DataMart file's URL, Last-Modified date, size and ETag (at the start and end of the download), SHA-256, and each archived table's size and CRC-32, with the pyFIA version and build time. DataMart can change data within a FIADB release without changing the release label, so this identifies the data a database holds. `pyfia.downloader.read_provenance()` reads it, and `FIA.provenance()` reports the files as `datamart_files`.
 - **`pyfia.snapshot` and the `pyfia-snapshot` command** build dated, immutable FIADB snapshots (`<root>/<release>/<date>/<ST>.duckdb` with a `manifest.json`) and check FIA DataMart for changes since a snapshot or an earlier check: the FIADB release, each state's evaluation groups, FIA's update history, and the size and CRC-32 of every table in every state's archive, read from the archive's ZIP directory with one range request. `pyfia-snapshot diff` compares two snapshots.
@@ -415,7 +423,9 @@ versions predate git tagging, so per-patch attribution is approximate.)
 - FIA database abstraction layer
 - Basic data reading capabilities
 
-[Unreleased]: https://github.com/mihiarc/pyfia/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/mihiarc/pyfia/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/mihiarc/pyfia/compare/v1.8.0...v1.9.0
+[1.8.0]: https://github.com/mihiarc/pyfia/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/mihiarc/pyfia/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/mihiarc/pyfia/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/mihiarc/pyfia/compare/v1.4.5...v1.5.0

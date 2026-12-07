@@ -16,7 +16,7 @@ Setup once per clone or worktree: `uv sync --extra dev` and `uv run pre-commit i
 
 ## End-to-end check (a library: real input, known answer)
 1. `uv run pytest tests/e2e -m "" -q`: downloads Rhode Island from FIA DataMart, builds the DuckDB, opens it with `FIA` and runs `area()`. Passes with 7 passed, 1 skipped. About 90 s; needs network.
-2. For a change to the downloader or the snapshot tooling, also run the changed entry point on RI into a temp folder (for example `download("RI", dir=tmp, common=False, force=True, use_cache=False)`) and inspect what it wrote.
+2. For a change to the downloader or the snapshot tooling, also run it on RI into a temp folder: `uv run pyfia-snapshot build --states RI --root <tmp>` (about 30 s; writes `<tmp>/<release>/<date>/RI.duckdb` and `manifest.json`), then `uv run pyfia-snapshot check --against <tmp>/<release>/<date>/manifest.json`, which should report no change on every signal.
 
 ## When the change touches estimates
 - Compare with EVALIDator, the known answer: `PYFIA_DATABASE_PATH=$HOME/Data/fiadb/GA.duckdb uv run pytest tests/validation/<file>.py -m "" -q` for the estimator's file (`test_area.py` passes 2 in about 3 s). `make validate` runs them all; it calls the EVALIDator API.
@@ -27,7 +27,7 @@ Setup once per clone or worktree: `uv sync --extra dev` and `uv run pre-commit i
 
 ## Needs
 - Network for `tests/e2e` (FIA DataMart) and for `make validate` (EVALIDator API). No credentials.
-- Full state databases for validation: `~/Data/fiadb/<ST>.duckdb` on Chris's machines; elsewhere build one with `pyfia.download("<ST>")`.
+- A full state database for validation, such as `$HOME/Data/fiadb/GA.duckdb`; build one with `pyfia.download("GA")` if there is none.
 
 ## Known gaps
 - `make test` and plain `uv run pytest` deselect `slow` and `network`, so the e2e and validation suites never run in CI.

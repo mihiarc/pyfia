@@ -82,6 +82,11 @@
             "group": "Data & validation",
             "pages": [
               "api/pyfia-downloader",
+              "api/pyfia-downloader-provenance",
+              "api/pyfia-snapshot",
+              "api/pyfia-snapshot-build",
+              "api/pyfia-snapshot-compare",
+              "api/pyfia-snapshot-datamart",
               "api/pyfia-reference",
               "api/pyfia-evalidator-client",
               "api/pyfia-evalidator-validation"

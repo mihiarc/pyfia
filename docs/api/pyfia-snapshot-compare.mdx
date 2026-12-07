@@ -1,0 +1,113 @@
+---
+title: Snapshot check and diff
+sidebarTitle: Snapshot check and diff
+---
+
+# `pyfia.snapshot.compare`
+
+
+
+Compare a snapshot or an earlier observation of DataMart with another one.
+
+The comparison reports each change and the tables it touches. It doesn't
+judge whether a change matters: whether to build a new snapshot depends on
+which tables and states a user reads.
+
+
+## Functions
+
+### `observation_from_manifest` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L44" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+
+```python
+observation_from_manifest(manifest: dict[str, Any]) -> dict[str, Any]
+```
+
+
+Express a snapshot manifest as an observation of DataMart.
+
+The release, evaluation groups and archives are those the snapshot was
+built from. The manifest holds no update history; instead each state's
+``history_since`` is the date of its archive on DataMart, so entries
+logged on or after it may postdate the snapshot.
+
+
+### `load_reference` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L100" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+
+```python
+load_reference(path: str | Path) -> dict[str, Any]
+```
+
+
+Read a snapshot manifest or a saved observation as an observation.
+
+**Args:**
+- `path`: A snapshot's ``manifest.json``, or an observation saved by
+``pyfia-snapshot check --save-observation``.
+
+
+### `merge_for_baseline` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L119" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+
+```python
+merge_for_baseline(new: dict[str, Any], old: dict[str, Any] | None) -> dict[str, Any]
+```
+
+
+The observation to keep as next time's baseline.
+
+A signal or archive that couldn't be read this time keeps its earlier
+value, so a failed request doesn't make next week's check report
+everything as new.
+
+
+### `compare` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L201" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+
+```python
+compare(before: dict[str, Any], after: dict[str, Any], states: list[str] | None = None) -> dict[str, Any]
+```
+
+
+Report what changed between two observations of DataMart.
+
+**Args:**
+- `before`: The reference\: an observation, or a manifest read with
+\:func\:`load_reference`.
+- `after`: The newer observation.
+- `states`: States to compare. Defaults to the reference's states, so a check
+against a snapshot covers the snapshot's states.
+
+**Returns:**
+- ``changed`` (bool) and, under ``signals``, one entry per signal with
+its ``status`` (``"no change"``, ``"changed"`` or ``"unavailable"``)
+and what changed: ``release``, ``evaluations``, ``update_history``
+and ``tables``.
+
+
+### `diff_manifests` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L336" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+
+```python
+diff_manifests(before: dict[str, Any], after: dict[str, Any], states: list[str] | None = None) -> dict[str, Any]
+```
+
+
+Compare two snapshot manifests.
+
+**Args:**
+- `before`: Two manifests, as read from ``manifest.json``.
+- `after`: Two manifests, as read from ``manifest.json``.
+- `states`: States to compare. Defaults to the states in both.
+
+**Returns:**
+- The :func:`compare` report of the data each snapshot was built
+from, without the update history (manifests don't hold it), plus
+``table_rows``: tables whose row count differs between the built
+databases, and ``databases``: states whose database file differs.
+
+
+### `render_markdown` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/compare.py#L437" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+
+```python
+render_markdown(report: dict[str, Any]) -> str
+```
+
+
+The report as Markdown, for a terminal, an issue or a PR comment.

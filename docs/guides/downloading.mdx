@@ -130,6 +130,38 @@ A value that doesn't fit its column's type fails the download, which leaves no p
   - Large states (CA, TX): ~15-30 min, 2-5 GB
 </Tip>
 
+## Where the data came from
+
+FIA DataMart can change FIADB data within a release without changing the release label, and it publishes no checksums, so a database's FIADB release alone doesn't identify the data it holds. Every database `download()` builds therefore records its sources in the table `PYFIA_PROVENANCE`: one row per downloaded file, with its URL, DataMart's Last-Modified date, size and ETag, the file's SHA-256, each archived table's size and CRC-32, and the pyFIA version and build time.
+
+```python
+from pyfia import FIA
+from pyfia.downloader import read_provenance
+
+for f in read_provenance(db_path):
+    print(f["url"], f["datamart_before"]["last_modified"], f["sha256"])
+
+with FIA(db_path) as db:
+    db.provenance()["datamart_files"]   # the same files, in the provenance stamp
+```
+
+## Dated snapshots and change checks
+
+For work that has to be reproducible, build a dated snapshot instead of a cached download. `pyfia-snapshot build` downloads every table of each state into `<root>/<release>/<download date>/<ST>.duckdb` and writes a read-only `manifest.json` that records where every file came from. A snapshot is never rebuilt in place; storing or uploading the folder is up to you.
+
+```bash
+pyfia-snapshot build --states RI,CT --root ~/fiadb/snapshots
+```
+
+`pyfia-snapshot check` then reports what DataMart changed since the snapshot. It compares four signals, because each misses something the others catch: the FIADB release, each state's most recent evaluation group, FIA's [update history](https://apps.fs.usda.gov/fiadb-api/fiadb_update_history), and the size and CRC-32 of every table in each state's archive, which it reads from the archive's ZIP directory without downloading the archive. DataMart rewrites an archive whenever it regenerates a state, so a new date alone isn't reported as a change; a table whose size or CRC-32 differs is. The report lists each change and the tables it touches, and leaves the decision to build a new snapshot to you.
+
+```bash
+pyfia-snapshot check --against ~/fiadb/snapshots/FIADB_1.9.5.00/2026-12-07/manifest.json
+pyfia-snapshot diff old/manifest.json new/manifest.json --states RI
+```
+
+pyFIA's repository runs the same check weekly against all states and opens an issue labelled [`datamart-change`](https://github.com/mihiarc/pyfia/issues?q=label%3Adatamart-change) when DataMart changes.
+
 ## Coming from rFIA
 
 | Task | rFIA (R) | pyFIA (Python) |

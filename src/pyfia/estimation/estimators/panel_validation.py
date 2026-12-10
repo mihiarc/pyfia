@@ -134,10 +134,11 @@ def compare_panel_to_removals(
     # === Load panel data ===
     # Panel now uses GRM tables directly, matching the tree_type/land_type
     # to the correct GRM column suffixes
-    # Get path from FIA instance if needed
+    # Get path and backend options from FIA instance if needed
     db_path = db.db_path if isinstance(db, FIA) else db
+    backend_kwargs = db._backend_kwargs if isinstance(db, FIA) else {}
 
-    with FIA(db_path) as fia_db:
+    with FIA(db_path, **backend_kwargs) as fia_db:
         # GRM estimators (removals) require an EVALID filter.
         # Use GROW eval type — EXPGROW/EXPMORT/EXPREMV share the same EVALID.
         fia_db.clip_most_recent(eval_type="GROW")
@@ -607,10 +608,11 @@ def diagnose_panel_removals_diff(
     pl.DataFrame
         Tree fate counts showing distribution of fates
     """
-    # Get path from FIA instance if needed
+    # Get path and backend options from FIA instance if needed
     db_path = db.db_path if isinstance(db, FIA) else db
+    backend_kwargs = db._backend_kwargs if isinstance(db, FIA) else {}
 
-    with FIA(db_path) as fia_db:
+    with FIA(db_path, **backend_kwargs) as fia_db:
         # Get panel data with tree fate from GRM
         panel_data = panel(
             fia_db,

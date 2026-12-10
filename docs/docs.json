@@ -38,6 +38,7 @@
               "guides/filtering",
               "guides/grouping",
               "guides/spatial",
+              "guides/postgres",
               "guides/remeasurement"
             ]
           },

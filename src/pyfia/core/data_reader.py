@@ -13,7 +13,7 @@ from typing import Literal, overload
 
 import polars as pl
 
-from .backends import DatabaseBackend, create_backend
+from .backends import DatabaseBackend, create_backend, is_remote_uri
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +44,7 @@ class FIADataReader:
             Path to FIA database. Supports:
             - Local file: "path/to/database.duckdb"
             - MotherDuck: "md:database_name" or "motherduck:database_name"
+            - PostgreSQL: "postgresql://user@host:5432/dbname"
         engine : str, optional
             Database engine ('duckdb' or 'sqlite'). If None, auto-detect.
         **backend_kwargs
@@ -51,14 +52,10 @@ class FIADataReader:
                 - For DuckDB: read_only, memory_limit, threads
                 - For SQLite: timeout, check_same_thread
                 - For MotherDuck: motherduck_token
+                - For PostgreSQL: schema, memory_limit, threads
         """
-        db_str = str(db_path)
-        self._is_motherduck = db_str.startswith("md:") or db_str.startswith(
-            "motherduck:"
-        )
-
-        if self._is_motherduck:
-            self.db_path = db_str
+        if is_remote_uri(db_path):
+            self.db_path = str(db_path)
         else:
             self.db_path = Path(db_path)
             if not self.db_path.exists():

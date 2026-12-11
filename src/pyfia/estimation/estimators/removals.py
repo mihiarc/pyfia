@@ -227,7 +227,12 @@ def removals(
         Type of size class grouping to use (only applies when by_size_class=True):
         - "standard": FIA numeric ranges (1.0-4.9, 5.0-9.9, etc.)
         - "descriptive": Text labels (Saplings, Small, Medium, Large)
-        - "market": Timber market categories (Pulpwood, Chip-n-Saw, Sawtimber)
+        - "market": Timber market categories (Pulpwood, Chip-n-Saw, Sawtimber).
+          They classify trees by midpoint diameter, not wood by product: with
+          ``measure="volume"`` each tree's whole net merchantable stem
+          (VOLCFNET, 1-foot stump to a 4-inch top) falls in its tree's class,
+          so Chip-n-Saw and Sawtimber include upper-stem volume that is
+          usually sold as pulpwood.
     land_type : str
         Land type: "forest", "timber", or "all"
     tree_type : {'gs', 'al', 'al5', 'sl', 'live', 'sawtimber'}, default 'gs'

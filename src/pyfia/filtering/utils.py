@@ -845,6 +845,13 @@ def create_size_class_expr(
     - Pulpwood: 5.0" to 10.9" DBH
     - Sawtimber: 11.0"+ DBH (no Chip-n-Saw category)
 
+    Market size classes classify trees by diameter, not wood by product. The
+    growth, mortality and removals estimators classify by the midpoint
+    diameter (``DIA_MIDPT``). With a volume measure, each tree's full net
+    merchantable stem (VOLCFNET, 1-foot stump to a 4-inch top) is reported in
+    its tree's class, so Chip-n-Saw and Sawtimber totals include upper-stem
+    volume that is usually sold as pulpwood.
+
     To include pre-merchantable trees in mortality estimation, use
     ``tree_type="live"`` or ``tree_type="al"`` (all live trees) instead
     of the default ``tree_type="gs"`` (growing stock, which excludes < 5" DBH).

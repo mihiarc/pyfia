@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- **The scalar NSVB reference implementation is no longer in the package** (#127). `pyfia.carbon.nsvb` no longer exports `predict_tree_biomass`, `model_1`, `model_2`, `model_4`, `model_5_jenkins`, `harmonize_components`, `Coefficients`, `TreeBiomassResult`, `lookup_coefficients` or `ecosubcd_to_division`. They were a second, tree-at-a-time implementation used only to cross-check the vectorized pipeline, and now live in the test suite (`tests/nsvb_oracle.py`). Estimates don't change: `live_tree()` and `standing_dead()` use `compute_nsvb_biomass` and `compute_nsvb_dead_biomass`, as before. **Code that imported any of these names from `pyfia.carbon.nsvb` must switch to the vectorized functions.**
+
 ## [1.9.0] - 2026-12-07
 
 pyFIA now records where a database's data came from, builds dated FIADB

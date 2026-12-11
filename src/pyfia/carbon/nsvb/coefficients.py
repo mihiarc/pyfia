@@ -20,7 +20,7 @@ noted"):
 
 The CSVs already include species-level fallback rows; we do not need to synthesize
 them. Phase 1.5 added the ``ECOSUBCD → Bailey DIVISION`` mapping via
-:func:`ecosubcd_to_division`, activating Level 2. Levels 1/1b (STDORGCD) were
+:func:`ecosubcd_to_division_expr`, activating Level 2. Levels 1/1b (STDORGCD) were
 activated for issue #123: slash pine (SPCD 111) and loblolly pine (SPCD 131)
 are fit separately for planted (STDORGCD=1) vs natural (0) stands and carry
 *no* STDORGCD-null row, so without these tiers they collapse to the Jenkins
@@ -323,10 +323,9 @@ def build_stdorg_lookup(table_spcd: pl.DataFrame) -> pl.DataFrame:
 
 
 def ecosubcd_to_division_expr(col: str = "ECOSUBCD") -> pl.Expr:
-    """Vectorized Polars expression equivalent of :func:`ecosubcd_to_division`.
+    """Polars expression mapping a Bailey ``ECOSUBCD`` to its DIVISION code.
 
-    Replaces ``pl.col(col).map_elements(ecosubcd_to_division)`` with pure
-    Polars string operations — no per-row Python dispatch. Logic:
+    Pure Polars string operations, with no per-row Python dispatch. Logic:
 
     1. Uppercase + strip the input.
     2. If it starts with ``"M"``, take ``"M" + chars[1:3] + "0"``.

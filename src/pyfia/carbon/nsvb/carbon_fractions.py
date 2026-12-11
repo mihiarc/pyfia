@@ -87,7 +87,7 @@ def load_carbon_fractions_live() -> dict[int, float]:
     [0.40, 0.55] range. Cached at process level via ``@lru_cache``.
 
     This is the scalar reference loader used by ``get_carbon_fraction_live``
-    and by the PR 1 test oracle. The vectorized live-tree estimator uses
+    and by the test suite. The vectorized live-tree estimator uses
     :func:`load_carbon_fractions_live_df` instead, which returns a Polars
     DataFrame ready for joining to a trees frame on ``SPCD``.
 

@@ -11,7 +11,10 @@ to the hand-computed worked-example values in ``test_nsvb_equations.py``.
 It lived in ``src/`` as the ``equations.py`` scalar functions and the
 ``coefficients.py`` ``lookup_coefficients`` / ``ecosubcd_to_division`` reference
 lookup, until issue #127.1 moved it here so the shipped library no longer carries
-a second implementation. Shared constants stay in src and are imported below.
+a second implementation. It imports nothing from the production equations: the
+Model 2 segmentation points, the hardwood SPCD threshold and the cull density
+proportions are restated here from GTR-WO-104, so a wrong constant in src
+shows up as a disagreement instead of passing on both sides.
 
 (The ``carbon_fractions.py`` dict loaders stayed in src: they are production
 dependencies — ``_compute_default_{live,dead}_carbon_fraction`` derive their
@@ -28,12 +31,11 @@ from typing import Literal
 
 import polars as pl
 
-from pyfia.carbon.nsvb.equations import (
-    _CULL_DENS_PROP,
-    _HARDWOOD_SPCD_THRESHOLD,
-    _K_HARDWOOD,
-    _K_SOFTWOOD,
-)
+# Restated from GTR-WO-104, independently of pyfia.carbon.nsvb.equations.
+_K_SOFTWOOD = 9.0
+_K_HARDWOOD = 11.0
+_HARDWOOD_SPCD_THRESHOLD = 300
+_CULL_DENS_PROP = {"hardwood": 0.54, "softwood": 0.92}
 
 # ===== moved from equations.py =====
 

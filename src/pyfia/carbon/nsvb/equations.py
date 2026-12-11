@@ -30,7 +30,7 @@ total above-ground biomass and total carbon do not require it. A coefficient row
 dispatching to any unimplemented model is rejected up front by the carbon
 estimator's coverage guard rather than producing a silent null.
 
-The orchestrator :func:`predict_tree_biomass` runs the full per-tree pipeline:
+The pipeline (:func:`compute_nsvb_biomass`) runs these steps for every tree:
 predict component biomasses (wood, bark, branches), predict directly the total AGB,
 then harmonize the components so they sum exactly to the predicted total. The
 harmonization is documented in ``gtr_wo104_westfall2023.md`` lines 600-612 (live tree
@@ -95,13 +95,12 @@ def nsvb_biomass_expr(
 ) -> pl.Expr:
     """Build a polars expression that dispatches NSVB Models 1/2/3/4/5.
 
-    The scalar equivalent of this function is :func:`_eval_component`.
-    It returns a single expression suitable for use inside
+    Returns a single expression suitable for use inside
     ``LazyFrame.with_columns`` that produces the predicted component value
     (volume or biomass, in source-table units) for every row, with the
     model form selected per-row from the ``model`` column.
 
-    Models 1-5 are implemented (see :func:`model_1`-:func:`model_5_jenkins`).
+    Models 1-5 are implemented.
     Model 6 (the volume-ratio model) is not used for biomass components — it
     predicts merchantable volume / broken-top reductions — and never appears
     in the five component tables consumed here; a row dispatching to any
@@ -110,8 +109,7 @@ def nsvb_biomass_expr(
     non-null assertion turn into a loud failure rather than a silent 0.
 
     The Model 2 segmentation point ``k`` is ``11`` for hardwoods (SPCD >= 300)
-    and ``9`` for softwoods, matching :func:`_model_k` used by the scalar
-    path. This also resolves the SPCD=10 misclassification that S10a
+    and ``9`` for softwoods. This also resolves the SPCD=10 misclassification that S10a
     carries — see ``pyfia/carbon/__init__.py`` for the architectural
     discussion.
 
@@ -293,7 +291,7 @@ def compute_nsvb_biomass(
 ) -> pl.LazyFrame:
     """Vectorized NSVB live-tree biomass pipeline (the production data path).
 
-    Executes the same 10-step pipeline as :func:`predict_tree_biomass`
+    Executes the 10-step NSVB pipeline
     (5 component predictions → cull adjustment → harmonization) as a
     sequence of polars joins and expressions over a LazyFrame, with no
     per-tree Python dispatch.
@@ -323,7 +321,7 @@ def compute_nsvb_biomass(
 
         - ``DIVISION`` (Utf8, nullable): Bailey ecoprovince DIVISION code
           (e.g., ``"230"``, ``"M230"``, computed from ``PLOT.ECOSUBCD`` via
-          :func:`pyfia.carbon.nsvb.coefficients.ecosubcd_to_division`).
+          :func:`pyfia.carbon.nsvb.coefficients.ecosubcd_to_division_expr`).
           When present, the orchestrator activates Level 2 of the NSVB
           lookup precedence: the ``(SPCD, DIVISION)`` lookup runs first,
           falling through to species-level (Level 3) and Jenkins (Level 4)
@@ -457,7 +455,7 @@ def compute_nsvb_biomass(
         ]
     )
 
-    # Step 8 — Cull-reduction factor. Matches the scalar path: bark/branch use
+    # Step 8 — Cull-reduction factor. Bark/branch use
     # their gross values in both the numerator and denominator (only wood is
     # cull-reduced for live trees per worked example lines 870-880).
     trees = trees.with_columns(
@@ -487,9 +485,8 @@ def compute_nsvb_biomass(
     )
 
     # Step 10 — Harmonize (wood, bark, branch) so they sum to _agb_pred_red
-    # while preserving the relative component ratios. Matches the scalar
-    # harmonize_components exactly, including the degenerate
-    # (component_sum <= 0) fallback: all AGB in wood, zeros elsewhere.
+    # while preserving the relative component ratios. In the degenerate
+    # case (component_sum <= 0), all AGB goes to wood and zeros elsewhere.
     trees = trees.with_columns(
         [
             pl.when(pl.col("_comp_red_sum") > 0)
@@ -881,8 +878,7 @@ def compute_nsvb_dead_biomass(
     )
 
     # Step 10 — Harmonize dead components against the reduced predicted AGB.
-    # Same proportional redistribution as the live path; see
-    # ``harmonize_components`` for the scalar reference.
+    # Same proportional redistribution as the live path.
     trees = trees.with_columns(
         [
             pl.when(pl.col("_comp_dead_sum") > 0)

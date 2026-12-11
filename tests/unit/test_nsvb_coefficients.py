@@ -27,6 +27,7 @@ from pyfia.carbon.nsvb.coefficients import (
     build_division_lookup,
     build_jenkins_lookup,
     build_species_level_lookup,
+    ecosubcd_to_division_expr,
     get_vectorized_lookup_tables,
     load_nsvb_coefficients,
 )
@@ -491,6 +492,20 @@ class TestBuildDivisionLookup:
 
 class TestEcosubcdToDivision:
     """Bailey ECOSUBCD → DIVISION crosswalk."""
+
+    def test_production_expr_matches_oracle(self):
+        """The production expression agrees with the scalar oracle on every case."""
+        codes = [
+            "231Ae", "232Bh", "M231Aa", "M261Ea", "M220Ad", "211Aa", "221Aa",
+            "242Bb", None, "", "   ", "XYZ", "M", "12", "A23", "m231aa",
+            "231ae", "  231Ae  ", "M2", "M23", "23", "2", "MM31", "-31A", "3 1Aa",
+        ]  # fmt: skip
+        got = (
+            pl.DataFrame({"ECOSUBCD": codes}, schema={"ECOSUBCD": pl.Utf8})
+            .select(ecosubcd_to_division_expr().alias("DIVISION"))["DIVISION"]
+            .to_list()
+        )
+        assert got == [ecosubcd_to_division(c) for c in codes]
 
     def test_southeastern_mixed_forest(self):
         """SE Mixed Forest provinces 231, 232 → Division 230 (Subtropical)."""

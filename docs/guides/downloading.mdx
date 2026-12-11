@@ -43,7 +43,7 @@ with FIA(db_path) as db:
   </Tab>
 </Tabs>
 
-By default pyFIA downloads the ~20 tables required by the estimation functions (`common=True`). Pass `common=False` to fetch every available table (a much larger download).
+By default pyFIA downloads the ~20 tables required by the estimation functions (`common=True`). Pass `common=False` to fetch every table DataMart publishes for the state, from its single `{STATE}_CSV.zip` archive (a much larger download).
 
 ## Caching
 
@@ -109,6 +109,18 @@ With `common=True` (the default), pyFIA fetches the tables the estimators need, 
 | `POP_EVAL`, `POP_EVAL_GRP`, `POP_EVAL_TYP` | Evaluation definitions |
 | `POP_STRATUM`, `POP_ESTN_UNIT`, `POP_PLOT_STRATUM_ASSGN` | Stratification |
 | `TREE_GRM_COMPONENT`, `TREE_GRM_MIDPT`, `TREE_GRM_BEGIN` | Growth/removal/mortality |
+| `COUNTY` | County names and survey units |
+
+Every download also includes the national reference tables in DataMart's `FIADB_REFERENCE.zip`: the `REF_*` code tables, the EVALIDator tables and `DATAMART_MOST_RECENT_INV`.
+
+## Column types
+
+Each table loads with the column types FIADB declares, taken from DataMart's SQLite export (`pyfia.constants.fiadb_schema`):
+
+- CN columns (`CN`, `PLT_CN`, `PREV_TRE_CN`, ...) are text, as the FIADB User Guide defines them; some CNs have 23 digits.
+- Codes and counts are integers, measurements are floating point, and dates are timestamps.
+
+A value that doesn't fit its column's type fails the download, which leaves no partial database behind. A column or table outside the schema loads as text, with a warning.
 
 <Tip>
   **Download times and disk space** vary by state size:
@@ -117,6 +129,38 @@ With `common=True` (the default), pyFIA fetches the tables the estimators need, 
   - Medium states (GA, NC): ~5-10 min, ~0.5-1 GB
   - Large states (CA, TX): ~15-30 min, 2-5 GB
 </Tip>
+
+## Where the data came from
+
+FIA DataMart can change FIADB data within a release without changing the release label, and it publishes no checksums, so a database's FIADB release alone doesn't identify the data it holds. Every database `download()` builds therefore records its sources in the table `PYFIA_PROVENANCE`: one row per downloaded file, with its URL, DataMart's Last-Modified date, size and ETag, the file's SHA-256, each archived table's size and CRC-32, and the pyFIA version and build time.
+
+```python
+from pyfia import FIA
+from pyfia.downloader import read_provenance
+
+for f in read_provenance(db_path):
+    print(f["url"], f["datamart_before"]["last_modified"], f["sha256"])
+
+with FIA(db_path) as db:
+    db.provenance()["datamart_files"]   # the same files, in the provenance stamp
+```
+
+## Dated snapshots and change checks
+
+For work that has to be reproducible, build a dated snapshot instead of a cached download. `pyfia-snapshot build` downloads every table of each state into `<root>/<release>/<download date>/<ST>.duckdb` and writes a read-only `manifest.json` that records where every file came from. A snapshot is never rebuilt in place; storing or uploading the folder is up to you.
+
+```bash
+pyfia-snapshot build --states RI,CT --root ~/fiadb/snapshots
+```
+
+`pyfia-snapshot check` then reports what DataMart changed since the snapshot. It compares four signals, because each misses something the others catch: the FIADB release, each state's most recent evaluation group, FIA's [update history](https://apps.fs.usda.gov/fiadb-api/fiadb_update_history), and the size and CRC-32 of every table in each state's archive, which it reads from the archive's ZIP directory without downloading the archive. DataMart rewrites an archive whenever it regenerates a state, so a new date alone isn't reported as a change; a table whose size or CRC-32 differs is. The report lists each change and the tables it touches, and leaves the decision to build a new snapshot to you.
+
+```bash
+pyfia-snapshot check --against ~/fiadb/snapshots/FIADB_1.9.5.00/2026-12-07/manifest.json
+pyfia-snapshot diff old/manifest.json new/manifest.json --states RI
+```
+
+pyFIA's repository runs the same check weekly against all states and opens an issue labelled [`datamart-change`](https://github.com/mihiarc/pyfia/issues?q=label%3Adatamart-change) when DataMart changes.
 
 ## Coming from rFIA
 

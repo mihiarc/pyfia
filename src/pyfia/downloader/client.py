@@ -18,6 +18,7 @@ import shutil
 import tempfile
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import requests
 from rich.progress import (
@@ -81,6 +82,10 @@ class DataMartClient:
         self.max_retries = max_retries
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": "pyFIA/1.0 (download client)"})
+        # One record per file downloaded, in download order: where it came
+        # from, what DataMart said about it and its checksum. download()
+        # stamps these into the database it builds.
+        self.archives: list[dict[str, Any]] = []
 
     def _build_csv_url(self, state: str, table: str) -> str:
         """
@@ -166,6 +171,7 @@ class DataMartClient:
                 # file at the canonical path that downstream code would treat
                 # as complete.
                 tmp_path = dest_path.with_name(dest_path.name + ".part")
+                digest = hashlib.sha256()
                 try:
                     if show_progress and total_size > 0:
                         with Progress(
@@ -186,6 +192,7 @@ class DataMartClient:
                                 ):
                                     if chunk:
                                         f.write(chunk)
+                                        digest.update(chunk)
                                         progress.update(task, advance=len(chunk))
                     else:
                         # No progress bar (small file or progress disabled)
@@ -195,6 +202,7 @@ class DataMartClient:
                             ):
                                 if chunk:
                                     f.write(chunk)
+                                    digest.update(chunk)
 
                     tmp_path.replace(dest_path)
                 except BaseException:
@@ -203,6 +211,9 @@ class DataMartClient:
                     raise
 
                 logger.debug(f"Downloaded {url} to {dest_path}")
+                self._record_archive(
+                    url, dest_path, response.headers, digest.hexdigest()
+                )
                 return dest_path
 
             except requests.exceptions.RequestException as e:
@@ -220,6 +231,56 @@ class DataMartClient:
 
         # Should not reach here, but just in case
         raise NetworkError(f"Download failed: {last_error}", url=url)
+
+    def _datamart_headers(self, headers: Any) -> dict[str, Any]:
+        """DataMart's Last-Modified, Content-Length and ETag for a file."""
+        return {
+            "last_modified": _header(headers, "Last-Modified"),
+            "content_length": _int_or_none(_header(headers, "Content-Length")),
+            "etag": _header(headers, "ETag"),
+        }
+
+    def _record_archive(self, url: str, path: Path, headers: Any, sha256: str) -> None:
+        """
+        Append a provenance record for a downloaded file to ``self.archives``.
+
+        The record holds DataMart's headers when the download started and,
+        from a HEAD request, when it finished, so a file DataMart rewrote
+        mid-download shows ``unchanged_during_download`` False. A ZIP's
+        member sizes and CRC-32s are recorded too: they identify each
+        table's content without unpacking the archive.
+        """
+        record: dict[str, Any] = {
+            "url": url,
+            "datamart_before": self._datamart_headers(headers),
+            "bytes": path.stat().st_size,
+            "sha256": sha256,
+        }
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as zf:
+                infos = zf.infolist()
+            record["members"] = {i.filename: i.file_size for i in infos}
+            record["members_crc32"] = {i.filename: f"{i.CRC:08x}" for i in infos}
+        try:
+            head = self.session.head(url, timeout=30, allow_redirects=True)
+            after: dict[str, Any] | None = (
+                self._datamart_headers(head.headers)
+                if getattr(head, "status_code", None) == 200
+                else None
+            )
+        except requests.exceptions.RequestException:
+            after = None
+        record["datamart_after"] = after
+        before = record["datamart_before"]
+        record["unchanged_during_download"] = (
+            None
+            if after is None or before["last_modified"] is None
+            else (
+                before["last_modified"] == after["last_modified"]
+                and before["content_length"] == after["content_length"]
+            )
+        )
+        self.archives.append(record)
 
     def _extract_zip(
         self, zip_path: Path, extract_dir: Path, show_progress: bool = True
@@ -341,6 +402,85 @@ class DataMartClient:
             logger.info(f"Extracted {table} to {dest_path}")
             return dest_path
 
+    def download_state_archive(
+        self,
+        state: str,
+        dest_dir: Path,
+        show_progress: bool = True,
+    ) -> dict[str, Path]:
+        """
+        Download every table DataMart publishes for a state.
+
+        Fetches the state's archive (``{STATE}_CSV.zip``), which holds one CSV
+        per published state table, so the tables are whatever DataMart
+        currently publishes.
+
+        Parameters
+        ----------
+        state : str
+            State abbreviation (e.g., 'GA').
+        dest_dir : Path
+            Directory to save the extracted CSV files.
+        show_progress : bool, default True
+            Show download progress bar.
+
+        Returns
+        -------
+        dict
+            Mapping of table names to extracted CSV paths.
+
+        Raises
+        ------
+        StateNotFoundError
+            If the state code is invalid.
+        TableNotFoundError
+            If DataMart has no archive for the state.
+        NetworkError
+            If the download fails.
+        DownloadError
+            If the archive holds no CSV files.
+
+        Examples
+        --------
+        >>> client = DataMartClient()
+        >>> paths = client.download_state_archive("RI", Path("./data"))
+        >>> sorted(paths)[:3]
+        ['COND', 'COND_DWM_CALC', 'COUNTY']
+        """
+        state = validate_state_code(state)
+        url = f"{DATAMART_CSV_BASE}{state}_CSV.zip"
+        logger.info(f"Downloading {state} tables from {url}")
+
+        downloaded: dict[str, Path] = {}
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            zip_path = temp_path / f"{state}_CSV.zip"
+            try:
+                self._download_file(
+                    url,
+                    zip_path,
+                    description=f"{state}_CSV",
+                    show_progress=show_progress,
+                )
+            except TableNotFoundError:
+                raise TableNotFoundError("CSV archive", state)
+
+            extracted = self._extract_zip(zip_path, temp_path, show_progress=False)
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            prefix = f"{state}_"
+            for f in extracted:
+                if f.suffix.lower() != ".csv":
+                    continue
+                stem = f.stem.upper()
+                table = stem[len(prefix) :] if stem.startswith(prefix) else stem
+                dest_path = dest_dir / f.name
+                shutil.move(str(f), str(dest_path))
+                downloaded[table] = dest_path
+
+        if not downloaded:
+            raise DownloadError(f"No CSV files in {state}_CSV.zip", url=url)
+        return downloaded
+
     def download_tables(
         self,
         state: str,
@@ -368,7 +508,13 @@ class DataMartClient:
         Returns
         -------
         dict
-            Mapping of table names to downloaded file paths.
+            Mapping of table names to downloaded file paths. Tables DataMart
+            doesn't publish for the state are left out, with a warning.
+
+        Raises
+        ------
+        NetworkError
+            If a table fails to download after the client's retries.
 
         Examples
         --------
@@ -417,7 +563,8 @@ class DataMartClient:
                 downloaded[table] = path
                 if show_progress:
                     console.print("[green]OK[/green]")
-            except (TableNotFoundError, NetworkError) as e:
+            except TableNotFoundError as e:
+                # DataMart doesn't publish every table for every state
                 failed.append((table, str(e)))
                 if show_progress:
                     console.print(f"[red]FAILED[/red] ({e})")
@@ -487,15 +634,16 @@ class DataMartClient:
         Download FIA reference tables from the bundled FIADB_REFERENCE.zip.
 
         Reference tables are state-independent lookup tables (REF_SPECIES,
-        REF_FOREST_TYPE, REF_STATE, etc.) bundled together in a single ZIP.
+        REF_FOREST_TYPE, REF_UNIT, etc.) bundled together in a single ZIP,
+        with the EVALIDator and DataMart inventory tables.
 
         Parameters
         ----------
         dest_dir : Path
             Directory to save the extracted CSV files.
         tables : list of str, optional
-            Specific reference tables to keep. If None, keeps common ones:
-            REF_SPECIES, REF_FOREST_TYPE, REF_STATE.
+            Specific reference tables to keep. If None, keeps every table in
+            the archive.
         show_progress : bool, default True
             Show download progress bar.
 
@@ -510,9 +658,7 @@ class DataMartClient:
         >>> paths = client.download_reference_tables(Path("./data"))
         >>> print(f"Downloaded: {list(paths.keys())}")
         """
-        # Common reference tables to keep by default
-        default_tables = ["REF_SPECIES", "REF_FOREST_TYPE", "REF_STATE"]
-        keep_tables = [t.upper() for t in (tables or default_tables)]
+        keep_tables = None if tables is None else {t.upper() for t in tables}
 
         url = f"{DATAMART_CSV_BASE}FIADB_REFERENCE.zip"
         logger.info(f"Downloading reference tables from {url}")
@@ -542,7 +688,7 @@ class DataMartClient:
             for f in extracted:
                 if f.suffix.lower() == ".csv":
                     table_name = f.stem.upper()
-                    if table_name in keep_tables:
+                    if keep_tables is None or table_name in keep_tables:
                         dest_path = dest_dir / f.name
                         shutil.move(str(f), str(dest_path))
                         downloaded[table_name] = dest_path
@@ -557,3 +703,22 @@ class DataMartClient:
             )
 
         return downloaded
+
+
+def _header(headers: Any, name: str) -> str | None:
+    """A response header's value, matched without regard to case."""
+    try:
+        items = headers.items()
+    except AttributeError:
+        return None
+    for key, value in items:
+        if isinstance(key, str) and key.lower() == name.lower():
+            return value if isinstance(value, str) else None
+    return None
+
+
+def _int_or_none(value: str | None) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except ValueError:
+        return None

@@ -158,3 +158,128 @@ class TestTiebreaking:
         result = mock_fia.find_evalid(most_recent=True, eval_type="VOL")
 
         assert result == [132301]
+
+
+class TestNullEndInvyrExclusion:
+    """A periodic eval's NULL END_INVYR must not outrank a dated annual eval.
+
+    Regression test for issue #130: polars' default nulls_last=False sorts
+    NULL first under descending=True, so the periodic eval (no END_INVYR)
+    was winning over the current annual eval.
+    """
+
+    def test_california_skips_null_end_invyr_periodic_eval(self, mock_fia):
+        """CA has a 1994 periodic eval (NULL END_INVYR, EVALID 69401) that
+        must lose to the 2021 annual eval (END_INVYR=2021, EVALID 62101)
+        despite 69401 > 62101 numerically.
+        """
+        _setup_eval_tables(
+            mock_fia,
+            pop_eval_rows={
+                "CN": ["ca_periodic", "ca_annual"],
+                "EVALID": [69401, 62101],
+                "STATECD": [6, 6],
+                "END_INVYR": [None, 2021],
+                "LOCATION_NM": ["California", "California"],
+            },
+            pop_eval_typ_rows={
+                "CN": ["t1", "t2"],
+                "EVAL_CN": ["ca_periodic", "ca_annual"],
+                "EVAL_TYP": ["EXPVOL", "EXPVOL"],
+            },
+        )
+
+        result = mock_fia.find_evalid(most_recent=True, eval_type="VOL")
+
+        assert result == [62101], (
+            f"Expected the 2021 annual EVALID 62101, got {result}. "
+            "NULL END_INVYR periodic eval is winning the sort again."
+        )
+
+    def test_texas_full_state_skips_null_end_invyr_periodic_eval(self, mock_fia):
+        """Texas has its own sort branch (full-state vs East/West); it must
+        get the same NULL-END_INVYR fix as the general branch.
+        """
+        _setup_eval_tables(
+            mock_fia,
+            pop_eval_rows={
+                "CN": ["tx_periodic", "tx_annual"],
+                "EVALID": [489901, 482301],
+                "STATECD": [48, 48],
+                "END_INVYR": [None, 2023],
+                "LOCATION_NM": ["Texas", "Texas"],
+            },
+            pop_eval_typ_rows={
+                "CN": ["t1", "t2"],
+                "EVAL_CN": ["tx_periodic", "tx_annual"],
+                "EVAL_TYP": ["EXPVOL", "EXPVOL"],
+            },
+        )
+
+        result = mock_fia.find_evalid(most_recent=True, eval_type="VOL")
+
+        assert result == [482301]
+
+
+class TestShortLegacyEvalid:
+    """Sub-5-digit legacy EVALIDs (Alaska 110/111) must not crash or win the sort.
+
+    Regression test for issue #119: the old positional EVALID parser cast the
+    integer EVALID to a string and sliced it into state/year/type fields; a
+    3-digit EVALID like 111 produced an empty ``[4:6]`` slice that raised on the
+    subsequent ``cast(Int32)``, crashing ``area()`` (and any estimator routed
+    through ``clip_most_recent``) on real Alaska databases. find_evalid now sorts
+    on the unambiguous 4-digit END_INVYR and never parses EVALID positionally, so
+    the short 2003 periodic eval both survives and correctly loses to the 2021
+    annual eval. These values mirror Alaska's actual POP_EVAL rows.
+    """
+
+    def test_alaska_short_evalid_does_not_crash_or_win(self, mock_fia):
+        """AK (FIPS=2) has 3-digit 2003 periodic EVALIDs alongside the 2021
+        coastal annual eval (22101). The annual eval must win, and parsing the
+        short EVALID must not raise."""
+        _setup_eval_tables(
+            mock_fia,
+            pop_eval_rows={
+                "CN": ["ak_periodic", "ak_annual"],
+                "EVALID": [111, 22101],
+                "STATECD": [2, 2],
+                "END_INVYR": [2003, 2021],
+                "LOCATION_NM": ["Alaska", "Alaska Coastal"],
+            },
+            pop_eval_typ_rows={
+                "CN": ["t1", "t2"],
+                "EVAL_CN": ["ak_periodic", "ak_annual"],
+                "EVAL_TYP": ["EXPVOL", "EXPVOL"],
+            },
+        )
+
+        result = mock_fia.find_evalid(most_recent=True, eval_type="VOL")
+
+        assert result == [22101], (
+            f"Expected the 2021 annual EVALID 22101, got {result}. "
+            "Short 3-digit EVALID handling (issue #119) may have regressed."
+        )
+
+    def test_alaska_short_evalid_listed_without_error(self, mock_fia):
+        """most_recent=False returns every EVALID, including the short legacy
+        ones, without attempting to positionally parse them into fields."""
+        _setup_eval_tables(
+            mock_fia,
+            pop_eval_rows={
+                "CN": ["ak_periodic", "ak_annual"],
+                "EVALID": [111, 22101],
+                "STATECD": [2, 2],
+                "END_INVYR": [2003, 2021],
+                "LOCATION_NM": ["Alaska", "Alaska Coastal"],
+            },
+            pop_eval_typ_rows={
+                "CN": ["t1", "t2"],
+                "EVAL_CN": ["ak_periodic", "ak_annual"],
+                "EVAL_TYP": ["EXPVOL", "EXPVOL"],
+            },
+        )
+
+        result = mock_fia.find_evalid(most_recent=False, eval_type="VOL")
+
+        assert sorted(result) == [111, 22101]

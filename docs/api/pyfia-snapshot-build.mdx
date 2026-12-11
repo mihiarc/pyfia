@@ -1,0 +1,58 @@
+---
+title: Snapshot build
+sidebarTitle: Snapshot build
+---
+
+# `pyfia.snapshot.build`
+
+
+
+Build a dated FIADB snapshot: one DuckDB per state and a manifest.
+
+A snapshot is an immutable folder ``<root>/<release>/<download date>/``
+holding ``<ST>.duckdb`` for each state and ``manifest.json``, which records
+where every file came from. Storing or uploading the folder is left to the
+user.
+
+
+## Functions
+
+### `build` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/snapshot/build.py#L127" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+
+```python
+build(states: list[str], root: str | Path, max_workers: int = 2, release: str | None = None) -> Path
+```
+
+
+Build a dated FIADB snapshot from FIA DataMart.
+
+Each state is downloaded with ``pyfia.download(state, common=False)``
+into ``<root>/<release>/<today, UTC>/<ST>.duckdb``, and ``manifest.json``
+records, for each state, the DataMart archives it came from (URL,
+Last-Modified date, size, ETag, SHA-256, and each table's size and
+CRC-32), the database's SHA-256 and row counts, its FIADB release and
+most recent evaluation group, and the pyFIA version that built it.
+
+A snapshot is immutable: the databases and the manifest are made
+read-only, and building into a folder that has a manifest fails. If a
+state fails, the states that built are kept with ``manifest.partial.json``
+and the error is raised; building again the same day reuses them.
+
+**Args:**
+- `states`: State abbreviations.
+- `root`: Folder that holds snapshots, one subfolder per FIADB release.
+- `max_workers`: States built at once. Each holds its CSVs in a temporary folder
+while it builds, which for a large state is several gigabytes.
+- `release`: The FIADB release DataMart serves. Read from DataMart's
+``REF_FIADB_VERSION.csv`` when not given.
+
+**Returns:**
+- The snapshot folder.
+
+
+**Examples:**
+
+>>> from pyfia.snapshot import build
+>>> folder = build(["RI", "CT"], "~/fiadb/snapshots")
+>>> folder.name  # the download date
+'2026-12-07'

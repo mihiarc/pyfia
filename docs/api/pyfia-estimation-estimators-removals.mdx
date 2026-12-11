@@ -15,7 +15,7 @@ bole wood volume of growing-stock trees.
 
 ## Functions
 
-### `removals` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L196" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `removals` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L194" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 removals(db: str | FIA, grp_by: str | list[str] | None = None, by_species: bool = False, by_size_class: bool = False, size_class_type: str = 'standard', land_type: str = 'forest', tree_type: str = 'gs', measure: str = 'volume', tree_domain: str | None = None, area_domain: str | None = None, totals: bool = True, variance: bool = False, most_recent: bool = False, remeasure_period: float = 5.0) -> pl.DataFrame
@@ -38,8 +38,16 @@ growing-stock trees (at least 5 inches d.b.h.) on forest land.
 - "market"\: Timber market categories (Pulpwood, Chip-n-Saw, Sawtimber)
 - `land_type`: Land type\: "forest", "timber", or "all"
 - `tree_type`: Tree population to include (GRM tables)\: 'gs' (growing stock),
-'al'/'live' (all live), 'sl'/'sawtimber' (sawtimber-size).
-- `measure`: What to measure\: "volume", "biomass", or "count"
+'al'/'live' (all live trees at least 1 inch d.b.h., saplings on the
+microplot included, as in EVALIDator's "trees at least 1 inch"),
+'al5' (all live trees at least 5 inches d.b.h./d.r.c., from the
+subplot GRM columns, as in EVALIDator's "trees at least 5 inches";
+not 'al' limited to 5 inches, see ``mortality()``),
+'sl'/'sawtimber' (sawtimber-size).
+- `measure`: What to measure\: net cubic-foot volume, aboveground biomass
+(DRYBIO_AG, wood and bark of the bole, stump, top and branches,
+in dry short tons; EVALIDator snum 369 with ``tree_type="al"``,
+2674 with ``tree_type="al5"``), or trees removed per year
 - `tree_domain`: SQL-like filter for trees
 - `area_domain`: SQL-like filter for area
 - `totals`: Include population totals
@@ -61,7 +69,7 @@ growing-stock trees (at least 5 inches d.b.h.) on forest land.
 >>> # Basic volume removals on forestland
 >>> results = removals(db, measure="volume")
 >>> # Removals by species (tree count)
->>> results = removals(db, by_species=True, measure="count")
+>>> results = removals(db, by_species=True, measure="tpa")
 >>> # Biomass removals by forest type
 >>> results = removals(
 ...     db,
@@ -137,7 +145,7 @@ EVALIDator methodology: TPAREMV_UNADJ * VOLCFNET
 TPAREMV_UNADJ is already annualized (trees removed per acre per year).
 
 
-#### `aggregate_results` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L90" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `aggregate_results` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L88" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 aggregate_results(self, data: pl.LazyFrame | None) -> AggregationResult
@@ -150,7 +158,7 @@ Aggregate removals with two-stage aggregation.
 explicit variance calculation.
 
 
-#### `calculate_variance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L130" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_variance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L128" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_variance(self, agg_result: AggregationResult) -> pl.DataFrame
@@ -168,11 +176,10 @@ aggregate_results().
 - Results with variance columns added.
 
 
-#### `format_output` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L171" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `format_output` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L169" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 format_output(self, results: pl.DataFrame) -> pl.DataFrame
 ```
 
 Format removals estimation output.
-

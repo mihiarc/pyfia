@@ -13,11 +13,13 @@ from typing import Literal
 
 import polars as pl
 
+from ..constants.columns import TreeColumns
+
 # Re-export shared variance function
 from .variance import calculate_domain_total_variance  # noqa: F401
 
 # Valid tree types for GRM estimation
-TreeType = Literal["gs", "al", "sl", "live", "sawtimber"]
+TreeType = Literal["gs", "al", "al5", "sl", "live", "sawtimber"]
 # Valid land types for GRM estimation
 LandType = Literal["forest", "timber"]
 # Valid GRM component types
@@ -31,11 +33,13 @@ class GRMColumns:
     Attributes
     ----------
     component : str
-        Column name for component type (e.g., SUBP_COMPONENT_GS_FOREST)
+        Column name for component type (e.g., SUBP_COMPONENT_GS_FOREST,
+        MICR_COMPONENT_AL_FOREST)
     tpa : str
         Column name for TPA value (e.g., SUBP_TPAGROW_UNADJ_GS_FOREST)
     subptyp : str
-        Column name for subplot type (e.g., SUBP_SUBPTYP_GRM_GS_FOREST)
+        Column name for subplot type (e.g., SUBP_SUBPTYP_GRM_GS_FOREST),
+        which selects the adjustment factor
     tree_type_code : str
         Normalized tree type code (GS, AL, SL)
     land_type_code : str
@@ -55,15 +59,16 @@ def normalize_tree_type(tree_type: str) -> str:
     Parameters
     ----------
     tree_type : str
-        Input tree type (gs, al, sl, live, sawtimber)
+        Input tree type (gs, al, al5, sl, live, sawtimber)
 
     Returns
     -------
     str
-        Normalized tree type code (GS, AL, SL)
+        Normalized tree type code (GS, AL, SL), the population code of the
+        GRM column names. 'al' and 'al5' share the code AL.
     """
     tree_type = tree_type.upper()
-    if tree_type in ("LIVE", "AL"):
+    if tree_type in ("LIVE", "AL", "AL5"):
         return "AL"
     elif tree_type == "SAWTIMBER":
         return "SL"
@@ -104,12 +109,20 @@ def resolve_grm_columns(
     population and land basis, e.g., SUBP_TPAGROW_UNADJ_GS_FOREST for
     growing stock on all forestland.
 
+    All live trees at least 1 inch ('al') use the ``MICR_`` columns, which
+    include saplings tallied on the microplot (SUBPTYP_GRM 2). All live trees
+    at least 5 inches ('al5'), growing-stock trees and sawtimber trees use the
+    ``SUBP_`` columns. This is how EVALIDator selects them for its estimates
+    of trees at least 1 inch, trees at least 5 inches, growing-stock trees
+    and sawtimber trees.
+
     Parameters
     ----------
     component_type : {'growth', 'mortality', 'removals'}
         Type of GRM component
     tree_type : str, default 'gs'
-        Tree type: 'gs' (growing stock), 'al' (all live), 'sl' (sawtimber),
+        Tree type: 'gs' (growing stock), 'al' (all live trees at least
+        1 inch), 'al5' (all live trees at least 5 inches), 'sl' (sawtimber),
         'live' (alias for 'al'), 'sawtimber' (alias for 'sl')
     land_type : str, default 'forest'
         Land type: 'forest' (all forestland) or 'timber' (timberland only)
@@ -126,6 +139,10 @@ def resolve_grm_columns(
     'SUBP_COMPONENT_GS_FOREST'
     >>> cols.tpa
     'SUBP_TPAGROW_UNADJ_GS_FOREST'
+    >>> resolve_grm_columns('mortality', tree_type='al').tpa
+    'MICR_TPAMORT_UNADJ_AL_FOREST'
+    >>> resolve_grm_columns('mortality', tree_type='al5').tpa
+    'SUBP_TPAMORT_UNADJ_AL_FOREST'
     """
     tree_code = normalize_tree_type(tree_type)
     land_code = normalize_land_type(land_type)
@@ -137,11 +154,14 @@ def resolve_grm_columns(
         "removals": "TPAREMV",
     }
     tpa_prefix = tpa_prefix_map[component_type]
+    # 'al' and 'al5' share the column code AL, so the design (the plot
+    # footprint the columns cover) comes from the tree type itself.
+    design = "MICR" if tree_type.lower() in ("al", "live") else "SUBP"
 
     return GRMColumns(
-        component=f"SUBP_COMPONENT_{tree_code}_{land_code}",
-        tpa=f"SUBP_{tpa_prefix}_UNADJ_{tree_code}_{land_code}",
-        subptyp=f"SUBP_SUBPTYP_GRM_{tree_code}_{land_code}",
+        component=f"{design}_COMPONENT_{tree_code}_{land_code}",
+        tpa=f"{design}_{tpa_prefix}_UNADJ_{tree_code}_{land_code}",
+        subptyp=f"{design}_SUBPTYP_GRM_{tree_code}_{land_code}",
         tree_type_code=tree_code,
         land_type_code=land_code,
     )
@@ -218,7 +238,8 @@ def load_grm_midpt(
     db : FIA
         Database connection
     measure : str, default 'volume'
-        What to measure: 'volume', 'biomass', 'sawlog', 'count', 'tpa', 'basal_area'
+        What to measure: 'volume', 'sawlog', 'total_stem', 'biomass',
+        'green_weight', 'count', 'tpa', 'basal_area'
     include_additional_cols : list of str, optional
         Additional columns to include from the table
 
@@ -245,8 +266,12 @@ def load_grm_midpt(
         cols.append("VOLCFNET")
     elif measure == "sawlog":
         cols.append("VOLCSNET")
+    elif measure == "total_stem":
+        cols.append(TreeColumns.VOLTSSND)
     elif measure == "biomass":
         cols.extend(["DRYBIO_BOLE", "DRYBIO_BRANCH", "DRYBIO_AG"])
+    elif measure == "green_weight":
+        cols.extend([TreeColumns.DRYBIO_BOLE, TreeColumns.DRYBIO_BOLE_BARK])
     # count, tpa, basal_area don't need additional volume columns
 
     # Add any additional requested columns
@@ -261,7 +286,9 @@ def load_grm_midpt(
         "DIA",
         "VOLCFNET",
         "VOLCSNET",
+        TreeColumns.VOLTSSND,
         "DRYBIO_BOLE",
+        TreeColumns.DRYBIO_BOLE_BARK,
         "DRYBIO_BRANCH",
         "DRYBIO_AG",
     }
@@ -366,53 +393,55 @@ def apply_grm_adjustment(data: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
-def aggregate_cond_to_plot(cond: pl.LazyFrame) -> pl.LazyFrame:
-    """Aggregate COND table to plot level for GRM estimation.
+def attach_tree_conditions(
+    data: pl.LazyFrame, tree: pl.LazyFrame, cond: pl.LazyFrame
+) -> pl.LazyFrame:
+    """Attach each GRM tree's own condition attributes to GRM rows.
 
-    GRM tables don't have CONDID, so we need plot-level condition
-    aggregates for filtering and grouping.
+    GRM tables carry PLT_CN but not CONDID. A tree's condition comes from its
+    time-2 TREE record (``TREE_GRM_COMPONENT.TRE_CN = TREE.CN``, then
+    ``TREE.CONDID``), and its COND attributes join on ``(PLT_CN, CONDID)``.
+    EVALIDator groups GRM estimates by this condition.
+
+    ``CONDPROP_UNADJ`` and ``CONDID`` stay at plot level (the plot's summed
+    condition proportion and a constant 1), because the GRM two-stage
+    aggregation and variance use them as each plot's area and unit keys.
 
     Parameters
     ----------
+    data : pl.LazyFrame
+        GRM rows with TRE_CN and PLT_CN.
+    tree : pl.LazyFrame
+        TREE table with CN and CONDID.
     cond : pl.LazyFrame
-        Condition table data
+        COND table with PLT_CN, CONDID, CONDPROP_UNADJ and any attribute
+        columns needed for grouping or domains.
 
     Returns
     -------
     pl.LazyFrame
-        Plot-level condition aggregates with columns:
-        - PLT_CN
-        - COND_STATUS_CD (from first/dominant condition)
-        - CONDPROP_UNADJ (sum of all condition proportions)
-        - CONDID (dummy value of 1)
-        - every other loaded condition column (from the first condition)
-
-    Notes
-    -----
-    All loaded condition columns other than the explicitly handled keys are
-    carried to plot level via ``first()``. This preserves any grouping or
-    domain column threaded through the COND load (e.g. TRTCD1, DSTRBCD1)
-    instead of dropping anything outside a fixed allowlist, which is what
-    caused mortality()/removals() to lose group columns (#104).
+        ``data`` with every COND attribute of the tree's own condition, plus
+        plot-level CONDPROP_UNADJ and CONDID = 1.
     """
-    # Get available columns
-    available_cols = cond.collect_schema().names()
-
-    # Columns aggregated with bespoke logic; all others are carried via first().
-    handled = {"PLT_CN", "COND_STATUS_CD", "CONDPROP_UNADJ", "CONDID"}
-
-    agg_exprs = [
-        pl.col("COND_STATUS_CD").first().alias("COND_STATUS_CD"),
-        pl.col("CONDPROP_UNADJ").sum().alias("CONDPROP_UNADJ"),
-        pl.lit(1).alias("CONDID"),
-    ]
-
-    # Carry every other loaded condition column to plot level (first condition).
-    for col in available_cols:
-        if col not in handled:
-            agg_exprs.append(pl.col(col).first().alias(col))
-
-    return cond.group_by("PLT_CN").agg(agg_exprs)
+    plot_area = (
+        cond.group_by("PLT_CN")
+        .agg(pl.col("CONDPROP_UNADJ").sum())
+        .with_columns(pl.lit(1).alias("CONDID"))
+    )
+    own_condid = tree.select(
+        pl.col("CN").alias("TRE_CN"), pl.col("CONDID").alias("_TREE_CONDID")
+    )
+    return (
+        data.join(own_condid, on="TRE_CN", how="left")
+        .join(
+            cond.drop("CONDPROP_UNADJ"),
+            left_on=["PLT_CN", "_TREE_CONDID"],
+            right_on=["PLT_CN", "CONDID"],
+            how="left",
+        )
+        .drop("_TREE_CONDID")
+        .join(plot_area, on="PLT_CN", how="left")
+    )
 
 
 def filter_by_evalid(

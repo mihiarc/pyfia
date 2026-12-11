@@ -21,6 +21,8 @@ __author__ = "Chris Mihiar"
 
 # Core exports - Main functionality
 # Estimation functions - High-level API
+# Reference tables: pyfia.reference.forest_types(db), ..., join_reference
+from pyfia import reference
 from pyfia.carbon import live_tree, standing_dead
 from pyfia.core.data_reader import FIADataReader
 from pyfia.core.exceptions import (
@@ -36,6 +38,7 @@ from pyfia.core.exceptions import (
     PyFIAError,
     StratificationError,
     TableNotFoundError,
+    UnknownCodeError,
 )
 from pyfia.core.fia import FIA, MotherDuckFIA
 from pyfia.core.settings import (
@@ -59,7 +62,11 @@ from pyfia.estimation.estimators.area import area
 from pyfia.estimation.estimators.area_change import area_change
 from pyfia.estimation.estimators.biomass import biomass
 from pyfia.estimation.estimators.growth import growth
-from pyfia.estimation.estimators.mortality import mortality
+from pyfia.estimation.estimators.mortality import (
+    domain_total,
+    mortality,
+    mortality_trees,
+)
 from pyfia.estimation.estimators.panel import panel
 from pyfia.estimation.estimators.removals import removals
 from pyfia.estimation.estimators.site_index import site_index
@@ -75,14 +82,9 @@ from pyfia.evalidator.validation import (
     compare_estimates,
     validate_pyfia_estimate,
 )
-
-# Reference table utilities - Useful for adding descriptive names to results
-from pyfia.utils.reference_tables import (
-    join_forest_type_names,
-    join_multiple_references,
-    join_species_names,
-    join_state_names,
-)
+from pyfia.intervals import condition_intervals, tree_intervals
+from pyfia.reference import join_reference, label_codes
+from pyfia.stand_metrics import condition_stand_metrics
 
 # Note: Statistical utility functions (merge_estimation_data, calculate_stratum_estimates, etc.)
 # are internal to the estimators. Users should use the high-level estimation functions
@@ -112,13 +114,17 @@ __all__ = [
     "InvalidEVALIDError",
     "NoEVALIDError",
     "ConfigurationError",
+    "UnknownCodeError",
     # Estimation functions
     "area",
     "area_change",
+    "condition_stand_metrics",
     "biomass",
     "volume",
     "tpa",
     "mortality",
+    "mortality_trees",
+    "domain_total",
     "growth",
     "panel",
     "removals",
@@ -126,11 +132,13 @@ __all__ = [
     "tree_metrics",
     "live_tree",
     "standing_dead",
-    # Reference table utilities
-    "join_forest_type_names",
-    "join_species_names",
-    "join_state_names",
-    "join_multiple_references",
+    # Remeasurement builders
+    "condition_intervals",
+    "tree_intervals",
+    # Reference tables
+    "reference",
+    "join_reference",
+    "label_codes",
     # EVALIDator validation
     "EVALIDatorClient",
     "EVALIDatorEstimate",

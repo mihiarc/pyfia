@@ -73,9 +73,7 @@ class RemovalsEstimator(GRMBaseEstimator):
                 [
                     (
                         pl.col("TPA_UNADJ").cast(pl.Float64)
-                        * (pl.col("DRYBIO_BOLE") + pl.col("DRYBIO_BRANCH")).cast(
-                            pl.Float64
-                        )
+                        * pl.col("DRYBIO_AG").cast(pl.Float64)
                         * LBS_TO_SHORT_TONS  # Convert pounds to short tons
                     ).alias("REMV_ANNUAL")
                 ]
@@ -232,11 +230,19 @@ def removals(
         - "market": Timber market categories (Pulpwood, Chip-n-Saw, Sawtimber)
     land_type : str
         Land type: "forest", "timber", or "all"
-    tree_type : {'gs', 'al', 'sl', 'live', 'sawtimber'}, default 'gs'
+    tree_type : {'gs', 'al', 'al5', 'sl', 'live', 'sawtimber'}, default 'gs'
         Tree population to include (GRM tables): 'gs' (growing stock),
-        'al'/'live' (all live), 'sl'/'sawtimber' (sawtimber-size).
-    measure : str
-        What to measure: "volume", "biomass", or "count"
+        'al'/'live' (all live trees at least 1 inch d.b.h., saplings on the
+        microplot included, as in EVALIDator's "trees at least 1 inch"),
+        'al5' (all live trees at least 5 inches d.b.h./d.r.c., from the
+        subplot GRM columns, as in EVALIDator's "trees at least 5 inches";
+        not 'al' limited to 5 inches, see ``mortality()``),
+        'sl'/'sawtimber' (sawtimber-size).
+    measure : {'volume', 'biomass', 'tpa'}
+        What to measure: net cubic-foot volume, aboveground biomass
+        (DRYBIO_AG, wood and bark of the bole, stump, top and branches,
+        in dry short tons; EVALIDator snum 369 with ``tree_type="al"``,
+        2674 with ``tree_type="al5"``), or trees removed per year
     tree_domain : str | None
         SQL-like filter for trees
     area_domain : str | None
@@ -266,7 +272,7 @@ def removals(
     >>> results = removals(db, measure="volume")
 
     >>> # Removals by species (tree count)
-    >>> results = removals(db, by_species=True, measure="count")
+    >>> results = removals(db, by_species=True, measure="tpa")
 
     >>> # Biomass removals by forest type
     >>> results = removals(

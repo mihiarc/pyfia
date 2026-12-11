@@ -125,7 +125,7 @@ def carbon(
     See Also
     --------
     biomass : Estimate tree biomass (dry weight in tons)
-    carbon_flux : Estimate net carbon flux (growth - mortality - removals)
+    carbon_flux : Estimate net carbon flux (net growth - removals)
     carbon_pool : Direct access to CarbonPoolEstimator
 
     Examples

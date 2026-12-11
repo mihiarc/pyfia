@@ -7,11 +7,184 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### NSVB-recompute tree carbon (`pyfia.carbon`)
+## [1.9.0] - 2026-12-07
+
+pyFIA now records where a database's data came from, builds dated FIADB
+snapshots and checks FIA DataMart for changes, because DataMart can change
+data within a release without changing its label. Removals and mortality
+report aboveground biomass, and `carbon_flux()` no longer subtracts mortality
+twice.
+
+### Added
+- **`download()` stamps where its data came from** into every database it builds, as the table `PYFIA_PROVENANCE`: each DataMart file's URL, Last-Modified date, size and ETag (at the start and end of the download), SHA-256, and each archived table's size and CRC-32, with the pyFIA version and build time. DataMart can change data within a FIADB release without changing the release label, so this identifies the data a database holds. `pyfia.downloader.read_provenance()` reads it, and `FIA.provenance()` reports the files as `datamart_files`.
+- **`pyfia.snapshot` and the `pyfia-snapshot` command** build dated, immutable FIADB snapshots (`<root>/<release>/<date>/<ST>.duckdb` with a `manifest.json`) and check FIA DataMart for changes since a snapshot or an earlier check: the FIADB release, each state's evaluation groups, FIA's update history, and the size and CRC-32 of every table in every state's archive, read from the archive's ZIP directory with one range request. `pyfia-snapshot diff` compares two snapshots.
+- **A weekly DataMart watch** (`.github/workflows/datamart-watch.yml`) runs the check against all states and opens or comments on a `datamart-change` issue when DataMart changes.
+
+### Changed
+- **`removals()` and `mortality()` with `measure="biomass"` return aboveground biomass** (`DRYBIO_AG`) from `TREE_GRM_MIDPT` (#172). They summed `DRYBIO_BOLE + DRYBIO_BRANCH`, bole wood and branches, which leaves out bole bark, stump and top. `growth(measure="biomass")` already used `DRYBIO_AG`. On Georgia EVALID 132303 with `land_type="forest"`, all-live removals are 38,129,439.8 dry tons/yr (was 29,093,738.1) and mortality 19,089,365.1 (was 13,154,440.8), equal to EVALIDator snums 369 and 335 with their SEs; with `tree_type="al5"` they equal snums 2674 and 2637. **Biomass totals of removals and mortality increase**, and so do the mortality and removals components of `carbon_flux()` (its net, see Fixed). With `tree_type="gs"` they equal snums 370 and 336 (forest land) and 373 and 339 (timberland).
+
+### Fixed
+- **`carbon_flux()` subtracted mortality twice** (#196). `growth()` is net growth, which already deducts mortality (a tree that dies is subtracted at its beginning biomass and adds no ending biomass), so FIA's net change is net growth minus removals. `NET_CARBON_FLUX_TOTAL` is now `GROWTH_CARBON_TOTAL - REMV_CARBON_TOTAL`; `MORT_CARBON_TOTAL` is still returned with `include_components=True`, as a reported component that is not subtracted. **Net flux values increase.**
+- **The standard error of `carbon_flux()`'s net is now that of the net itself.** It was the root of the summed component variances, which ignores that growth and removals are measured on the same plots. Each plot's growth less its removals now enters the variance, so the covariance is included. `mortality()` is no longer run unless `include_components=True`.
+- With `land_type="forest"` and `tree_type="al"`, the net aboveground biomass (`NET_CARBON_FLUX_TOTAL / 0.47`) and its standard error equal EVALIDator's average annual net change of aboveground biomass (snum 2311), on Georgia EVALID 132303 (12,933,040 dry tons/yr, SE 1,767,065), Oregon EVALID 412203 and Rhode Island EVALID 442503.
+
+Combined effect of the two changes on Georgia EVALID 132303, in tC/yr (net of `carbon_flux()`):
+
+| `tree_type` | 1.8.0 | #172 alone | with both fixes |
+|---|---|---|---|
+| `"gs"` (default) | +4,328,930 | +746,828 | +6,063,160 |
+| `"al"` | +4,142,721 | −2,893,473 | +6,078,529 |
+
+### Tests
+- EVALIDator validation tests cover the aboveground biomass of growing-stock removals and mortality (snums 370, 336, 373 and 339) and `carbon_flux()`'s net change of aboveground biomass, total and standard error (snum 2311), for Georgia and Oregon.
+
+## [1.8.0] - 2026-11-02
+
+Mortality gets FIA's volume for saplings, a green-weight measure, a working
+sawlog measure, and design-based standard errors for any per-tree value the
+caller defines, such as a dollar value.
+
+### Added
+- **`mortality(measure="total_stem")`: sound total-stem wood volume**, ground to tip (`VOLTSSND`), the volume FIADB computes for trees at least 1 inch, saplings included. With `tree_type="al"` and woodland species left out, it matches EVALIDator snums 11159 (forest land) and 11160 (timberland), totals and standard errors, on Georgia EVALID 132303. EVALIDator has no mortality attribute for gross total-stem volume (`VOLTSGRS`); read it with `mortality_trees(columns="VOLTSGRS")`.
+- **`mortality(measure="green_weight")`: green weight of bole wood and bark**, in green short tons: `DRYBIO_BOLE` and `DRYBIO_BOLE_BARK` raised by the species' `MC_PCT_GREEN_WOOD` and `MC_PCT_GREEN_BARK` from `REF_SPECIES`. EVALIDator has no green-weight attribute, so it is validated against the same formula in SQL. It raises, naming the species, if a tree with dry biomass belongs to a species with no moisture content.
+- **`mortality_trees()` and `domain_total()`: standard errors for a value you define per tree.** `mortality_trees()` returns one row per dying tree with its stratum keys, its adjusted annual mortality per acre (`TPA_ADJ`) and any `columns` you ask for from `TREE_GRM_MIDPT`, `COND`, `PLOT` or `TREE`. Add a per-tree value and grouping columns of your own, and `domain_total()` returns each group's total and Bechtold and Patterson standard error, with every plot in the evaluation in the variance (zero where a plot has no tree in the group). Given one of `mortality()`'s own measures it reproduces `mortality()`'s totals, standard errors and counts.
+
+### Fixed
+- **`mortality(measure="sawlog")` and `measure="count"` raised `Invalid measure`.** The validator didn't list them, though the estimator computes both. Sawlog volume now matches EVALIDator snums 216 and 222 with `tree_type="sl"` on Georgia EVALID 132303.
+- **`mortality(measure="carbon")` returned tree counts.** It passed the validator but had no carbon branch, so it fell through to the tree count. It now raises and points to `measure="biomass"`.
+- The `mortality()` docstring said FIA computes no volume for trees under 5 inches, and that `as_rate=True` returns mortality divided by live trees. `MORT_RATE` is annual mortality per acre, equal to `MORT_ACRE`.
+
+### Tests
+- The Alabama fixture keeps `TREE_GRM_MIDPT`'s `VOLTSSND`, `VOLTSGRS` and `DRYBIO_BOLE_BARK`, and every `mortality()` measure is tested through the public function.
+- EVALIDator validation tests cover mortality's sawlog volume (snums 216 and 222) and sound total-stem volume (snums 11159 and 11160).
+
+## [1.7.0] - 2026-09-29
+
+A tree type for EVALIDator's all-live trees at least 5 inches in the
+GRM estimators, next to the at-least-1-inch population of `tree_type="al"`.
+
+### Added
+- **`tree_type="al5"`: all live trees at least 5 inches** (#173) in `growth()`, `mortality()` and `removals()`, `panel(level="tree")` and `tree_intervals(tree_basis="al5")`. It reads the `SUBP_*_AL_*` columns of `TREE_GRM_COMPONENT`, EVALIDator's population for its estimates of trees at least 5 inches d.b.h./d.r.c., with no midpoint-diameter filter, as in EVALIDator's SQL. It is not `tree_type="al"` limited to 5 inches: `"al"` reads the microplot columns (#167), where a tree that grew past 5 inches on the microplot keeps the microplot's expansion. On Georgia EVALID 132303 it matches EVALIDator snums 901 and 904 (mortality in trees), 907 and 910 (removals in trees) and 2635 and 2636 (net growth of aboveground biomass), and reproduces 1.4.x's `tree_type="al"` exactly.
+
+### Fixed
+- The `removals()` docstring listed `measure="count"`, which the validator rejects. It now lists `"volume"`, `"biomass"` and `"tpa"`.
+- The `panel()` docstring said all-live trees use the `SUBP_` columns; `tree_type="live"` has read the `MICR_` columns since 1.5.0 (#167).
+
+### Tests
+- EVALIDator validation tests cover all-live trees at least 5 inches: growth, mortality and removals directly, and the aboveground biomass of mortality and removals (snums 2637 and 2674) through EVALIDator's formula.
+
+## [1.6.0] - 2026-09-27
+
+Downloads load every table with FIADB's own column types, and the unit-level
+builders return those types whatever database they read.
+
+### Changed
+- **`download()` stores FIADB's column types** (#178). Each DataMart CSV used to load with types guessed from its first rows, so one column could be text in one state's database and a number in another's, and 23-digit CNs were rounded into floats. Tables now load with the types in the new `pyfia.constants.fiadb_schema`, generated by `scripts/gen_fiadb_schema.py` from DataMart's SQLite export: every CN column is text, codes and counts are integers, measurements are floats and dates are timestamps. **Databases downloaded with 1.6.0 store CNs as text** where earlier ones mostly stored integers.
+- **A download fails instead of dropping data** (#178). A value that doesn't fit its column's type (including a fractional value in an integer column, which DuckDB would otherwise round), a table that fails to import, or a network error now raises `DownloadError`/`NetworkError` and discards the partial database. Rows used to be skipped and failed tables only logged. Merged multi-state databases append each state by column name.
+- **Every download includes the reference tables** (#178): all of `FIADB_REFERENCE.zip`, and `COUNTY` among the common tables, so `pyfia.reference` lookups (`owner_group`, `survey_unit`, `county`, `species_group`) work on a downloaded database. `DataMartClient.download_reference_tables()` keeps every table in the archive by default.
+- **`download(common=False)` fetches each state's DataMart archive** (`{STATE}_CSV.zip`, new `DataMartClient.download_state_archive()`), one request that holds exactly the tables DataMart publishes for the state. Subsets (`common=True`, `tables=`) still download table by table.
+- **`ALL_TABLES` and `REFERENCE_TABLES` come from the generated schema** instead of hand-kept lists, so they list what DataMart publishes: `BOUNDARY` and `TREE_REGIONAL_BIOMASS` are gone, and `TREE_GRM_THRESHOLD`, `PROJECT`, the `*_REGEN`, `FVS_*` and `SUBP_SOIL_SAMPLE_*` tables and `LICHEN_SPECIES_SUMMARY` are added. A download warns when the database's FIADB release differs from the schema's, the cue to rerun `scripts/gen_fiadb_schema.py`.
+
+### Fixed
+- **`download()` failed for every state** (#178). It required `REF_STATE`, which `FIADB_REFERENCE.zip` doesn't contain, so each new database was discarded as incomplete. The required tables are now the reference tables pyFIA reads.
+- **`condition_intervals()` and `tree_intervals()` returned database-dependent dtypes** (#179). They passed the stored types through, so on databases typed by guessing, 36 of their columns were text in some states and numbers in others (e.g. `t1_BALIVE`, `t1_HARVEST_TYPE3_SRS`, `t1_HT`). The builders now read every table with FIADB's types (`pyfia.core.fiadb_types.cast_to_fiadb_types`), and `condition_stand_metrics()` does the same.
+
+## [1.5.0] - 2026-09-26
+
+Unit-level building blocks for modelling change on FIA plots: stand
+attributes per acre of condition, condition pairs and tree fates across two
+measurements, reference and code lookups, and provenance. Each builder is
+tested against an oracle that runs in CI. This release also fixes all-live
+GRM estimates (#167) and `growth()` domains (#171), and removes the APIs
+deprecated in 1.4.4.
+
+### Added
+- **`condition_stand_metrics()`** (#165): basal area, trees, QMD, aboveground biomass, net cubic and sawlog volume, and softwood basal-area share per acre of *condition*, one row per forest condition. Each tree's `TPA_UNADJ` is divided by its footprint's share of the condition (microplot, subplot or macroplot); basal area reproduces `COND.BALIVE` for every forest condition measured since 2015 in Alabama and Oregon. No EVALID needed; `plot_cns=` computes any set of plots.
+- **`condition_intervals()`** (#164): one row per (time-1 condition, time-2 condition) pair on remeasured plots, for every time-1 condition in the at-risk land class, paired through `SUBP_COND_CHNG_MTRX` with a same-CONDID fallback (`LINK_METHOD`). Carries `CHNG_AREA_SHARE`, `t2_OUTCOME` and condition attributes at both times. Expanded, it reproduces `area_change()`.
+- **`tree_intervals()`** (#170): one row per tree with a GRM record, with its component and `FATE`, `TPAGROW_UNADJ`, `TPAREMV_UNADJ`, `TPAMORT_UNADJ`, `SUBPTYP_GRM`, diameters and growth over the interval, midpoint volumes and biomass, and TREE attributes at both times. Expanded, it reproduces `removals()` and `mortality()`.
+- **`pyfia.reference`** (#166): `forest_types()`, `forest_type_groups()`, `species()`, `species_groups()`, `owner_groups()`, `survey_units()`, `counties()` and `states()` read the database's REF tables, and **`join_reference()`** attaches their labels to any frame, raising `UnknownCodeError` on a code the table doesn't define.
+- **`pyfia.constants.codes`** and **`label_codes()`** (#168): FIADB User Guide code tables (COND_STATUS_CD, RESERVCD, OWNCD, SITECLCD, STDORGCD, DSTRBCD, TRTCD, HARVEST_TYPE_SRS, STATUSCD, TREECLCD, AGENTCD, GRM components), each tested against the vendored guide.
+- **`FIA.provenance()`** (#174): pyFIA version, the database's FIADB release, the clipped EVALIDs and states, and the database's path, size and modification time, with its SHA-256 on request. The three builders carry an `EVALID` column when the database is clipped to one evaluation.
+- A **Remeasurement data** guide in the docs.
+
+### Fixed
+- **All-live GRM estimates left out microplot saplings** (#167). `growth()`, `mortality()`, `removals()` and `panel(level="tree")` with `tree_type="al"` (or `"live"`) read the `SUBP_*_AL` columns of `TREE_GRM_COMPONENT`, which cover trees at least 5 inches. EVALIDator's all-live estimates (trees at least 1 inch) use the `MICR_*_AL` columns, which pyFIA now uses. On Georgia EVALID 132303, all-live growth of aboveground biomass is 51,062,479.6 dry tons/yr (was 48,663,206.6), equal to EVALIDator snum 311 with its SE; all-live removals are 385.2 million trees/yr (was 129.6 million). **All-live GRM totals increase**; growing-stock and sawtimber totals are unchanged. Selecting EVALIDator's all-live trees at least 5 inches is tracked in #173.
+- **`growth()` ignored `tree_domain`** (#171) unless the expression contained the literal text `DIA_MIDPT >= 5.0`. It now applies any expression as `removals()` and `mortality()` do: `DIA`, `SPCD` and `STATUSCD` are the GRM midpoint values, other TREE columns come from the tree's time-2 record, and an unknown column raises `InvalidDomainError`. On Georgia EVALID 132303, growing-stock growth with `tree_domain="SPCD == 131"` is 1,060,265,693.5 cu ft/yr, equal to EVALIDator's loblolly pine row (snum 202) with its SE. Undomained growth is unchanged.
+
+### Removed
+- `LandStatus.DENIED_ACCESS`, `LandStatus.HAZARDOUS`, `LandStatus.INACCESSIBLE` and `TreeComponent.HARVEST`, deprecated in 1.4.4 (#163). Use `LandStatus.NONSAMPLED` with `COND_NONSAMPLE_REASN_CD`, and the `TreeComponent.CUT` prefix.
+- `pyfia.filtering.assign_forest_type_group`; use `add_forest_type_group` (#163).
+- `pyfia.utils.reference_tables` and `join_forest_type_names()`, `join_species_names()`, `join_state_names()` and `join_multiple_references()` (#166). Use `join_reference(df, db, "forest_type" | "species" | "state" | ...)`.
+
+### Tests
+- Fixture tests that run in CI pin each builder to its oracle: `COND.BALIVE` for stand metrics, `area_change()` for condition pairs, `removals()`/`mortality()` plus tree accounting and annualisation for tree fates, and the REF tables and User Guide code tables for the lookups.
+- EVALIDator validation tests cover all-live growth, mortality and removals, and growth by species.
+
+## [1.4.5] - 2026-09-26
+
+Correctness fixes for `area_change()` (#147, #148, #151, #157) and for
+standard errors (#149, #159, null groups). `area_change()` totals now match
+EVALIDator and are about half their 1.4.4 values; every other estimator's
+totals and point estimates are unchanged.
+
+### Fixed
+- **`area_change()` counted every transition about twice** (#151). `SUBP_COND_CHNG_MTRX` repeats each subplot's proportions for the microplot (and, in macroplot states, the macroplot), and all rows were summed before dividing by 4. Each transition now counts once, on the footprint the condition's area is based on (`SUBPTYP` 1 for `PROP_BASIS` `SUBP`, 3 for `MACR`), with the matching adjustment factor. Conditions nonsampled at either measurement are left out, and with `annual=False` plots without `REMPER` count. These are EVALIDator's rules: on Georgia EVALID 132303, `gross_gain + gross_loss` over the period is 883,670.4 ac, equal to EVALIDator snum 128 − 127 (it was 1,766,173.2). **Every `area_change()` total is about half its 1.4.4 value.**
+- **`area_change()` standard errors were inflated by the plot expansion factor** (#147). The variance now uses unexpanded plot values over every plot in the evaluation with Bechtold & Patterson's exact formula. Alabama EVALID 12403 net change: −17,368.5 ± 8,027.7 ac/yr (was −30,698.8 ± 98,206,025). On the same plot values this path reproduces EVALIDator's sampling errors for snum 127 and 128 exactly.
+- **`area_change()` ignored `area_domain`** (#148). The domain now filters the current (time-2) condition, as in `panel()` and the GRM estimators. FIADB records some attributes only on forest conditions (`FORTYPCD` everywhere; `OWNGRPCD` and `RESERVCD` in many states), so a domain on one of them leaves out losses to nonforest land.
+- **`area_change(land_type="timber")` reported forest land change** (#157). Timberland (forest land with `SITECLCD` 1–6 and `RESERVCD` 0) is now judged at each measurement. Georgia 132303: 895,215.0 ac over the period, equal to EVALIDator snum 130 − 129.
+- **Grouped estimates dropped the SE of a null group** (#155). A null grouping value is a real group (for example, `OWNGRPCD` on nonforest land), but the variance was joined back on group keys, which never match nulls. Affected `area()`, `tpa()`, `volume()`, `biomass()`, `site_index()`, `carbon_pool()` and the grouped-variance helpers; `volume()`'s `N_PLOTS` for a null group was null too. `carbon_flux()` grouped by a column with a null group now includes that group's mortality and removals, which the same join had dropped.
+- **`site_index()` standard errors left out plots without site index in the group** (#159). The grouped and `area_domain` paths used different plot subsets and the simplified formula, so both were too small (by up to 17% for small groups on Alabama EVALID 12401) and disagreed with each other. The SE is now the exact Bechtold & Patterson ratio-of-means variance over every plot in the evaluation. `SI_MEAN`, `N_PLOTS` and `N_CONDITIONS` are unchanged.
+- **The grouped exact Bechtold & Patterson variance divided s²_h by n_h** (#149), making SEs about √n_h too small. No estimator reached this path in 1.4.4.
+- The `site_index()` docstring listed an `SI_VARIANCE` column that it never returns.
+
+### Tests
+- `tests/unit/test_area_change_fixture.py` and `tests/unit/test_site_index_fixture.py` check `area_change()` and `site_index()` on the committed Alabama fixture against EVALIDator's SQL and independent Bechtold & Patterson computations. `tests/unit/test_null_group_se.py` covers null groups in every grouped estimator.
+- The EVALIDator validation tests assert `area_change()` gain + loss against snum 127/128 and 129/130 (they printed the ratio before).
+
+## [1.4.4] - 2026-09-26
+
+Correctness fixes for GRM grouping, `panel()`, forest type groups and three
+code constants (#135–#138). Totals from the EVALIDator-validated estimators
+are unchanged; grouped GRM results and some labels change, as described below.
+
+### Fixed
+- **`mortality()` and `removals()` grouped or filtered trees by another condition's attributes** (#138). Condition data was collapsed to one row per plot with `first()` and joined to trees on `PLT_CN`, so `grp_by` or `area_domain` on any COND column (`DSTRBCD1–3`, `TRTCD1–3`, `OWNGRPCD`, `FORTYPCD`, `SITECLCD`, …) gave trees on multi-condition plots whichever condition came first. Each tree now gets the condition of its time-2 TREE record, which is how EVALIDator groups GRM estimates. On Georgia EVALID 132403, grouped totals by disturbance (mortality) and by treatment (removals) now match EVALIDator exactly, where they were off by 57.6M and 195.0M cu ft in total. Ungrouped totals, per-acre values and SEs are unchanged. `growth()` already used each tree's condition.
+- **Grouped GRM standard errors were null for a null group** (#138). A null group is legitimate after the fix above: for example, trees diverted to a nonforest condition have no treatment or disturbance code. Its SE now matches EVALIDator's "Not available" group.
+- **`panel()` ignored `area_domain` and `tree_domain`** (#136). Both were passed into the wrong parameter. `area_domain` now filters on the time-2 condition, like `land_type`; `tree_domain` filters on the GRM tree record, with `DIA` as the midpoint diameter, as in `removals()`. Columns a domain references are loaded if needed, including TREE-only columns such as `TREECLCD`.
+- **`get_forest_type_group()` and related functions disagreed with FIADB for 102 of 207 forest types** (#135). Groups came from hardcoded code ranges; every code from 100 to 199 was "White/Red/Jack Pine", including loblolly/shortleaf and longleaf/slash pine. Groups now come from `REF_FOREST_TYPE.TYPGRPCD` via the generated `pyfia.constants.forest_types`. Estimator outputs with `FORTYPCD` pick up the corrected `FOREST_TYPE_GROUP` automatically.
+- **`LandStatus`, `TreeComponent` and "Southern Pines" didn't match FIADB** (#137). `COND_STATUS_CD` 5 is "Nonsampled, possibility of forest land" and 6–7 don't exist. No GRM component is named `HARVEST`. "Southern Pines" included singleleaf pinyon (133) and left out shortleaf, slash and longleaf pine.
+
+### Changed
+- **Forest type group names are FIADB's, verbatim** (#135): for example "Loblolly / shortleaf pine group" instead of "White/Red/Jack Pine", and "Oak / hickory group" instead of "Oak/Hickory". A code missing from `REF_FOREST_TYPE` gets "Unknown" (or a null group code) with a warning listing the codes; no current state FIADB has such a code.
+- **`assign_species_group(grouping_system="major_species")`**: "Southern Pines" is `REF_SPECIES.E_SPGRPCD` 1 and 2 (shortleaf, slash, longleaf, loblolly). Virginia pine (132) and singleleaf pinyon (133) are now "Pines" (#137).
+- **`connectorx` is no longer a dependency.** No module used it, and it has no Python 3.14 wheels.
+
+### Added
+- **`panel(level="tree")` weights** (#136): `TPAGROW_UNADJ` (the interval weight for every GRM component, so survivor, mortality and ingrowth rows now carry one), `TPAREMV_UNADJ` and `TPAMORT_UNADJ` (annual rates, equal to `TPAGROW_UNADJ / REMPER` on their own rows). `TPA_UNADJ` keeps its meaning, the removals rate.
+- **`panel(level="condition")` time-1 columns** (#136): `t1_CONDPROP_UNADJ` and a `t1_` copy of every `columns=` entry. The unprefixed names keep the time-2 values.
+- `LandStatus.NONSAMPLED`; the exact `TreeComponent` values (`CUT1`, `MORTALITY2`, `NOT_USED`, …) plus `CUT`/`DIVERSION`/`REVERSION` prefixes; `pyfia.constants.species` (#137).
+- Python 3.14 support, tested in CI.
+
+### Deprecated
+- `LandStatus.DENIED_ACCESS`, `LandStatus.HAZARDOUS`, `LandStatus.INACCESSIBLE` and `TreeComponent.HARVEST` warn on access and will be removed in 1.5.0 (#137).
+
+### Tests
+- A three-county Alabama FIADB subset is committed under `tests/fixtures/fiadb_al/` (CC BY 4.0, FIADB 1.9.4.00), so tests that need real FIA rows run in CI. The regression tests for #135–#138 and the existing `panel()` tests use it.
+- New EVALIDator validation tests compare GRM totals and SEs grouped by a condition attribute.
+
+## [1.4.3] - 2026-07-13
+
+Bug-fix release for `most_recent` evaluation selection (#130). The release
+also shipped the `pyfia.carbon` tree estimators merged after 1.4.2 (#122).
+
+### Fixed
+- **`clip_by_state(most_recent=True)` / `find_evalid(most_recent=True)` could select an old periodic evaluation instead of the current annual one** (#130) — the most-recent sort ordered by `END_INVYR` descending, but polars' default `nulls_last=False` sorts `NULL` first under `descending=True`. Periodic evaluations (which predate `END_INVYR` and store it as `NULL`) therefore outranked dated annual evaluations. For example, `FIA("CA.duckdb").clip_by_state(6, most_recent=True, eval_type="VOL")` selected the 1994 periodic EVALID `69401` instead of the 2021 annual EVALID `62101`, silently returning 1994-vintage plots. The sort now passes `nulls_last=True` so periodic evaluations sink to the bottom whenever a dated annual evaluation is available, in both the general and Texas East/West branches.
+
+### NSVB-recompute tree carbon (`pyfia.carbon`, #122)
 
 Restores the NSVB-recomputation tree-carbon path (#121) — deleted when the
-broader carbon subsystem was deferred — so first-party downstream consumers
-(`forest-carbon`) can resume their NSVB-vs-FIADB reconciliation. Only the two
+broader carbon subsystem was deferred — so downstream NSVB-vs-FIADB
+reconciliation work can resume. Only the two
 tree estimators and their NSVB machinery are restored; the condition-level
 pools remain deferred pending NULL-handling verification (#90).
 
@@ -250,7 +423,16 @@ versions predate git tagging, so per-patch attribution is approximate.)
 - FIA database abstraction layer
 - Basic data reading capabilities
 
-[Unreleased]: https://github.com/mihiarc/pyfia/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/mihiarc/pyfia/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/mihiarc/pyfia/compare/v1.8.0...v1.9.0
+[1.8.0]: https://github.com/mihiarc/pyfia/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/mihiarc/pyfia/compare/v1.6.0...v1.7.0
+[1.6.0]: https://github.com/mihiarc/pyfia/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/mihiarc/pyfia/compare/v1.4.5...v1.5.0
+[1.4.5]: https://github.com/mihiarc/pyfia/compare/v1.4.4...v1.4.5
+[1.4.4]: https://github.com/mihiarc/pyfia/compare/v1.4.3...v1.4.4
+[1.4.3]: https://github.com/mihiarc/pyfia/compare/v1.4.2...v1.4.3
+[1.4.2]: https://github.com/mihiarc/pyfia/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/mihiarc/pyfia/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/mihiarc/pyfia/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/mihiarc/pyfia/compare/v1.2.3...v1.3.0

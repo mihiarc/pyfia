@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 from pyfia import FIA, area, biomass, tpa, volume
+from pyfia.estimation.estimators.carbon_flux import CARBON_FRACTION, carbon_flux
 from pyfia.evalidator.validation import compare_estimates
 
 from .conftest import (
@@ -205,4 +206,35 @@ class TestMultiStateTPA:
         assert values_match(pyfia_count, ev_result.estimate), (
             f"{state_config.name} tree count MUST match EVALIDator exactly.\n"
             f"pyFIA: {pyfia_count} vs EVALIDator: {ev_result.estimate}"
+        )
+
+
+class TestMultiStateCarbonFlux:
+    """carbon_flux's net matches EVALIDator's net change of biomass (#196)."""
+
+    def test_net_change_snum_2311(self, state_config: StateConfig, evalidator_client):
+        """Net aboveground biomass of all live trees, total and SE (snum 2311)."""
+        db_path = _get_db_path(state_config)
+
+        with FIA(db_path) as db:
+            db.clip_by_evalid(state_config.evalid_grm)
+            result = carbon_flux(db, tree_type="al", land_type="forest")
+
+        ev = evalidator_client.get_custom_estimate(
+            snum=2311,
+            state_code=state_config.state_code,
+            year=state_config.year,
+            units="dry short tons/year",
+            estimate_type="all-live net change of aboveground biomass",
+        )
+        net = result["NET_CARBON_FLUX_TOTAL"][0] / CARBON_FRACTION
+        net_se = result["NET_CARBON_FLUX_TOTAL_SE"][0] / CARBON_FRACTION
+        print(f"\n{state_config.name} net change of aboveground biomass:")
+        print(f"  pyFIA:      {net:,.1f} (SE {net_se:,.1f})")
+        print(f"  EVALIDator: {ev.estimate:,.1f} (SE {ev.sampling_error:,.1f})")
+        assert values_match(net, ev.estimate), (
+            f"{state_config.name}: pyFIA {net} vs EVALIDator {ev.estimate}"
+        )
+        assert values_match(net_se, ev.sampling_error), (
+            f"{state_config.name}: pyFIA SE {net_se} vs EVALIDator {ev.sampling_error}"
         )

@@ -40,10 +40,12 @@ def validate_tree_type(tree_type: str) -> str:
 # GRM estimators (growth / mortality / removals) accept a wider tree-type
 # vocabulary than the area/volume/biomass/tpa estimators: the GRM tables carry
 # growing-stock (GS), all-live (AL), and sawlog/sawtimber (SL) population
-# columns. 'live' is an alias for 'al' and 'sawtimber' for 'sl'. See
-# grm.normalize_tree_type / grm.resolve_grm_columns. Note 'all'/'dead' are NOT
-# valid here — they would silently fall through to growing stock.
-VALID_TREE_TYPES_GRM = {"gs", "al", "sl", "live", "sawtimber"}
+# columns. 'al' reads the all-live microplot columns (trees at least 1 inch),
+# 'al5' the all-live subplot columns (trees at least 5 inches). 'live' is an
+# alias for 'al' and 'sawtimber' for 'sl'. See grm.normalize_tree_type /
+# grm.resolve_grm_columns. Note 'all'/'dead' are NOT valid here — they would
+# silently fall through to growing stock.
+VALID_TREE_TYPES_GRM = {"gs", "al", "al5", "sl", "live", "sawtimber"}
 
 
 def validate_tree_type_grm(tree_type: str) -> str:
@@ -203,9 +205,30 @@ def validate_boolean(value: Any, param_name: str) -> bool:
     return value
 
 
+MORTALITY_MEASURES = (
+    "volume",
+    "sawlog",
+    "total_stem",
+    "biomass",
+    "green_weight",
+    "basal_area",
+    "tpa",
+    "count",
+)
+
+
 def validate_mortality_measure(measure: str) -> str:
-    """Validate mortality measure parameter."""
-    valid_measures = {"tpa", "basal_area", "volume", "biomass", "carbon"}
+    """Validate mortality measure parameter.
+
+    Accepts exactly the measures ``mortality()`` computes. ``"carbon"`` is
+    rejected with a pointer to ``"biomass"``: mortality has no carbon branch.
+    """
+    if measure == "carbon":
+        raise ValueError(
+            "measure='carbon' is not available for mortality(). Use "
+            "measure='biomass' for dry short tons."
+        )
+    valid_measures = set(MORTALITY_MEASURES)
     if measure not in valid_measures:
         raise ValueError(
             f"Invalid measure '{measure}'. "

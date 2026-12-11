@@ -25,15 +25,17 @@ class TreeClass:
 
 
 class LandStatus:
-    """Condition status codes (COND_STATUS_CD)."""
+    """Condition status codes (COND_STATUS_CD), FIADB User Guide section 2.5.9.
+
+    Code 5 covers every nonsampled condition; the reason (denied access,
+    hazardous, and so on) is in ``COND.COND_NONSAMPLE_REASN_CD``.
+    """
 
     FOREST = 1
     NONFOREST = 2
-    WATER = 3
+    WATER = 3  # Noncensus water
     CENSUS_WATER = 4
-    DENIED_ACCESS = 5
-    HAZARDOUS = 6
-    INACCESSIBLE = 7
+    NONSAMPLED = 5  # Nonsampled, possibility of forest land
 
 
 class SiteClass:
@@ -69,12 +71,30 @@ class DamageAgent:
 
 
 class TreeComponent:
-    """Tree component identifiers for GRM tables."""
+    """GRM component values in ``TREE_GRM_COMPONENT`` (User Guide section 3.3).
+
+    Exact values match a component column with ``==``. The numbered
+    components share a prefix (``CUT``, ``MORTALITY``, ``DIVERSION``,
+    ``REVERSION``) for matching with ``str.starts_with``.
+    """
 
     SURVIVOR = "SURVIVOR"
-    MORTALITY = "MORTALITY"
-    HARVEST = "HARVEST"
     INGROWTH = "INGROWTH"
+    CUT1 = "CUT1"
+    CUT2 = "CUT2"
+    MORTALITY1 = "MORTALITY1"
+    MORTALITY2 = "MORTALITY2"
+    DIVERSION1 = "DIVERSION1"
+    DIVERSION2 = "DIVERSION2"
+    REVERSION1 = "REVERSION1"
+    REVERSION2 = "REVERSION2"
+    NOT_USED = "NOT USED"
+
+    # Prefixes
+    CUT = "CUT"
+    MORTALITY = "MORTALITY"
+    DIVERSION = "DIVERSION"
+    REVERSION = "REVERSION"
 
 
 class EvaluationType:

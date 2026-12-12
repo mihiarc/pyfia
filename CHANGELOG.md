@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`FIA` reads a FIADB mirror on PostgreSQL** (#203): `FIA("postgresql://user@host/db", schema="fia")` attaches the server read-only through DuckDB's `postgres` extension, so the estimators and `clip_by_polygon()` run on it unchanged, with no new Python dependency. Table and column names match case-insensitively and come back in upper case, CNs as text and `numeric` columns with decimal places as floats. `db_path`, `provenance()`, logs and connection errors omit the password. See the "Connecting to PostgreSQL" guide.
+- **`FIA()` accepts backend options** as keyword arguments (`schema`, `threads`, `memory_limit`), and the panel validation helpers pass them on when they reopen the database.
+
 ## [1.10.0] - 2026-12-11
 
 The scalar NSVB reference implementation leaves the package, which removes

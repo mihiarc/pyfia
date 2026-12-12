@@ -4,6 +4,7 @@ Database backend implementations for pyFIA.
 This module provides database backends for FIA data access:
 - DuckDBBackend: Local DuckDB file access
 - MotherDuckBackend: Cloud-based MotherDuck access
+- PostgresBackend: Read-only PostgreSQL access through DuckDB
 """
 
 from __future__ import annotations
@@ -13,21 +14,29 @@ from typing import Any
 
 from .base import DatabaseBackend, QueryResult
 from .duckdb_backend import DuckDBBackend
-from .motherduck_backend import MotherDuckBackend
+from .motherduck_backend import MOTHERDUCK_PREFIXES, MotherDuckBackend
+from .postgres_backend import POSTGRES_PREFIXES, PostgresBackend
 
 __all__ = [
     "DatabaseBackend",
     "DuckDBBackend",
     "MotherDuckBackend",
+    "PostgresBackend",
     "QueryResult",
     "create_backend",
     "create_motherduck_backend",
+    "is_remote_uri",
 ]
+
+
+def is_remote_uri(db_path: str | Path) -> bool:
+    """Return True if ``db_path`` names a MotherDuck or PostgreSQL database."""
+    return str(db_path).startswith(MOTHERDUCK_PREFIXES + POSTGRES_PREFIXES)
 
 
 def create_backend(db_path: str | Path, **kwargs: Any) -> DatabaseBackend:
     """
-    Create a database backend (DuckDB or MotherDuck).
+    Create a database backend (DuckDB, MotherDuck or PostgreSQL).
 
     Parameters
     ----------
@@ -35,17 +44,19 @@ def create_backend(db_path: str | Path, **kwargs: Any) -> DatabaseBackend:
         Path to the database. Supports:
         - Local file path: "path/to/database.duckdb"
         - MotherDuck: "md:database_name" or "motherduck:database_name"
+        - PostgreSQL: "postgresql://user@host:5432/dbname" (or "postgres://")
     **kwargs : Any
         Additional backend configuration options:
         - read_only: bool, default True
         - memory_limit: str, e.g., "8GB"
         - threads: int
         - motherduck_token: str (for MotherDuck connections)
+        - schema: str (for PostgreSQL; default "public")
 
     Returns
     -------
     DatabaseBackend
-        DuckDB or MotherDuck backend instance
+        DuckDB, MotherDuck or PostgreSQL backend instance
 
     Examples
     --------
@@ -53,6 +64,9 @@ def create_backend(db_path: str | Path, **kwargs: Any) -> DatabaseBackend:
 
     >>> # MotherDuck connection
     >>> backend = create_backend("md:fia_ga_eval2023")
+
+    >>> # PostgreSQL mirror, tables in schema "fia"
+    >>> backend = create_backend("postgresql://reader@host/fiadb", schema="fia")
 
     >>> # With memory limit
     >>> backend = create_backend(
@@ -63,8 +77,10 @@ def create_backend(db_path: str | Path, **kwargs: Any) -> DatabaseBackend:
     """
     db_str = str(db_path)
 
-    # Check for MotherDuck prefix
-    if db_str.startswith("md:") or db_str.startswith("motherduck:"):
+    if db_str.startswith(POSTGRES_PREFIXES):
+        return PostgresBackend(db_str, **kwargs)
+
+    if db_str.startswith(MOTHERDUCK_PREFIXES):
         # Extract database name from prefix
         if db_str.startswith("md:"):
             database = db_str[3:]

@@ -10,11 +10,13 @@ from __future__ import annotations
 import logging
 import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
 from ..validation import sanitize_sql_path
+from .backends import is_remote_uri
+from .backends.postgres_backend import redact_uri
 from .data_reader import FIADataReader
 from .exceptions import (
     DatabaseError,
@@ -103,7 +105,8 @@ class FIA:
     Attributes
     ----------
     db_path : str | Path
-        Path to the DuckDB database or MotherDuck connection string.
+        Path to the DuckDB database, MotherDuck connection string, or
+        PostgreSQL URI without its password.
     tables : dict[str, pl.LazyFrame]
         Loaded FIA tables as lazy frames.
     evalid : list of int or None
@@ -114,7 +117,9 @@ class FIA:
 
     db_path: str | Path
 
-    def __init__(self, db_path: str | Path, engine: str | None = None):
+    def __init__(
+        self, db_path: str | Path, engine: str | None = None, **backend_kwargs: Any
+    ):
         """
         Initialize FIA database connection.
 
@@ -124,16 +129,19 @@ class FIA:
             Path to FIA database. Supports:
             - Local file: "path/to/database.duckdb"
             - MotherDuck: "md:database_name" or "motherduck:database_name"
+            - PostgreSQL: "postgresql://user@host:5432/dbname" (read-only;
+              see the "Connecting to PostgreSQL" guide)
         engine : str, optional
             Database engine ('duckdb', 'sqlite', or None for auto-detect).
+        **backend_kwargs
+            Backend options, such as ``schema`` for PostgreSQL (default
+            "public") or ``memory_limit`` and ``threads`` for DuckDB.
         """
-        db_str = str(db_path)
-        self._is_motherduck = db_str.startswith("md:") or db_str.startswith(
-            "motherduck:"
-        )
-
-        if self._is_motherduck:
-            self.db_path = db_str
+        # As given, password included, for reopening; db_path omits the password.
+        self._source = db_path
+        self._backend_kwargs = backend_kwargs
+        if is_remote_uri(db_path):
+            self.db_path = redact_uri(str(db_path))
         else:
             self.db_path = Path(db_path)
             if not self.db_path.exists():
@@ -153,7 +161,7 @@ class FIA:
             None  # CN → polygon attributes mapping
         )
         # Connection managed by FIADataReader
-        self._reader = FIADataReader(db_path, engine=engine)
+        self._reader = FIADataReader(db_path, engine=engine, **backend_kwargs)
 
     @classmethod
     def from_download(
@@ -287,7 +295,8 @@ class FIA:
             - **evalids** : list of int or None - evaluations the instance is
               clipped to, None if unclipped
             - **state_filter** : list of int or None - states it is clipped to
-            - **database** : str - database path (or MotherDuck name)
+            - **database** : str - database path, MotherDuck name or
+              PostgreSQL URI without its password
             - **database_bytes** : int or None - file size
             - **database_modified** : str or None - file modification time,
               ISO 8601 in UTC

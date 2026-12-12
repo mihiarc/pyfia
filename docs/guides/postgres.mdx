@@ -1,0 +1,52 @@
+---
+title: Connecting to PostgreSQL
+description: "Run pyFIA's estimators read-only against a FIADB mirror on a PostgreSQL server."
+---
+
+If you keep FIADB in PostgreSQL, pyFIA can read it in place. Pass a connection URI instead of a file path, and name the schema that holds the FIADB tables:
+
+```python
+from pyfia import FIA, area
+
+with FIA("postgresql://reader@db.example.org:5432/fiadb", schema="fia") as db:
+    db.clip_most_recent()
+    print(area(db, land_type="forest"))
+```
+
+Both `postgresql://` and `postgres://` work. `schema` defaults to `public`. The connection is read-only.
+
+pyFIA reaches the server through DuckDB's [`postgres` extension](https://duckdb.org/docs/extensions/postgres): the tables stay in PostgreSQL, filters and column selections are sent to the server, and the estimation runs locally. Everything that works on a DuckDB file works here, including [`clip_by_polygon()`](/guides/spatial).
+
+## Credentials
+
+Keep the password out of the URI. The `postgres` extension uses libpq, so either of these works:
+
+- Environment variables: `PGPASSWORD`, and optionally `PGHOST`, `PGUSER`, `PGDATABASE`.
+- A [`~/.pgpass`](https://www.postgresql.org/docs/current/libpq-pgpass.html) file.
+
+If the URI does carry a password, pyFIA removes it from `db.db_path`, log messages, connection errors and `db.provenance()`.
+
+## First connection
+
+DuckDB downloads the `postgres` extension the first time it is used. On a host without internet access, install it ahead of time:
+
+```python
+import duckdb
+duckdb.execute("INSTALL postgres")
+```
+
+or point DuckDB at a mirror with the `custom_extension_repository` setting. The spatial extension behind `clip_by_polygon()` has the same requirement.
+
+## Table and column names
+
+PostgreSQL folds unquoted names to lower case, so a mirror whose tables were created without quoting the names (`CREATE TABLE PLOT ...`) has tables like `plot` with columns like `plt_cn`. pyFIA matches names case-insensitively and returns the upper-case names FIADB uses (`PLT_CN`), so estimators and `load_table()` behave as they do on a DuckDB file. Control numbers (`CN`, `*_CN`) come back as text, and `numeric` columns with decimal places as floats.
+
+`db.query()` runs your SQL as written, so `SELECT *` returns the names as PostgreSQL stores them, usually lower case. Alias columns if you need FIADB's names:
+
+```python
+db.query("SELECT statecd AS STATECD, COUNT(*) AS N FROM plot GROUP BY statecd")
+```
+
+## Performance
+
+Every table read goes over the network, so expect estimates to take longer than on a local DuckDB file. Clip to a state or evaluation first, so the server returns only the rows you need. `FIA(..., threads=8)` sets how many parallel readers DuckDB uses.

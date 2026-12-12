@@ -21,6 +21,8 @@ from .base import DatabaseBackend
 
 logger = logging.getLogger(__name__)
 
+MOTHERDUCK_PREFIXES = ("md:", "motherduck:")
+
 # Reference tables that are stored in the shared fia_reference database
 REFERENCE_TABLES = {
     "REF_SPECIES",

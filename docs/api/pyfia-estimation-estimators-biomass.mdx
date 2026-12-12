@@ -15,7 +15,7 @@ without unnecessary abstractions.
 
 ## Functions
 
-### `biomass` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/biomass.py#L293" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `biomass` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/biomass.py#L298" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 biomass(db: str | FIA, grp_by: str | list[str] | None = None, by_species: bool = False, by_size_class: bool = False, land_type: str = 'forest', tree_type: str = 'live', component: str = 'AG', tree_domain: str | None = None, area_domain: str | None = None, plot_domain: str | None = None, totals: bool = True, variance: bool = False, most_recent: bool = False) -> pl.DataFrame
@@ -33,8 +33,13 @@ and total estimates.
 - `db`: Database connection or path to FIA database. Can be either a path
 string to a DuckDB/SQLite file or an existing FIA connection object.
 - `grp_by`: Column name(s) to group results by. Can be any column from the
-FIA tables used in the estimation (PLOT, COND, TREE). Common
-grouping columns include\:
+FIA tables used in the estimation (PLOT, COND, TREE).
+Condition and plot columns split the area the per-acre values divide
+by, so each group is per acre of its own land. Tree columns (``SPCD``,
+size classes) don't\: each of their rows is per acre of the whole
+domain, so the rows add up to the overall per-acre value.
+
+Common grouping columns include\:
 
 - 'FORTYPCD'\: Forest type code
 - 'OWNGRPCD'\: Ownership group (10=National Forest, 20=Other Federal,
@@ -83,6 +88,11 @@ column (e.g. 'ROOT', 'STUMP', 'TOP') are not supported.
 TREE table. Example\: "DIA >= 10.0 AND SPCD == 131".
 - `area_domain`: SQL-like filter expression for area/condition-level filtering.
 Applied to COND table. Example\: "OWNGRPCD == 40 AND FORTYPCD == 161".
+
+The per-acre values divide by the area of the whole domain, so this
+must name COND (or PLOT) columns only; a TREE-only column raises
+``ValueError`` (use ``tree_domain`` for those). ``tree_domain`` and
+``tree_type`` select trees, not land, and don't change the area.
 - `totals`: If True, include population-level total estimates in addition to
 per-acre values. Totals are expanded using FIA expansion factors.
 - `variance`: If True, also return variance columns (``*_VARIANCE``) alongside the
@@ -113,7 +123,10 @@ each state in the database before estimation.
 - **BIO_ACRE_VARIANCE**, **BIO_TOTAL_VARIANCE**, **CARB_ACRE_VARIANCE**, **CARB_TOTAL_VARIANCE** : float (if variance=True)
     Variance of the corresponding estimate (= the matching _SE squared)
 - **AREA_TOTAL** : float
-    Total area (acres) represented by the estimation
+    Area (acres) of the domain the per-acre values divide by: every
+    in-domain condition, with or without a tree, with its adjustment
+    factor, as ``area()`` estimates it. ``BIO_ACRE`` times
+    ``AREA_TOTAL`` equals ``BIO_TOTAL``.
 - **N_PLOTS** : int
     Number of FIA plots included in the estimation
 - **N_TREES** : int
@@ -273,7 +286,7 @@ Stage 2: Apply expansion factors and calculate ratio-of-means
 explicit variance calculation.
 
 
-#### `calculate_variance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/biomass.py#L226" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_variance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/biomass.py#L231" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_variance(self, agg_result: AggregationResult) -> pl.DataFrame
@@ -287,10 +300,11 @@ V(Ŷ) = Σ_h w_h² × s²_yh × n_h
 This matches EVALIDator's variance calculation for tree-based estimates.
 
 
-#### `format_output` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/biomass.py#L261" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `format_output` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/biomass.py#L266" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 format_output(self, results: pl.DataFrame) -> pl.DataFrame
 ```
 
 Format biomass estimation output.
+

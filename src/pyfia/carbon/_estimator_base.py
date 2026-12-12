@@ -463,11 +463,15 @@ class CarbonEstimatorBase(BaseEstimator):
             group_cols=group_cols,
         )
 
+        # Per-acre denominator: the area of the whole domain (#146)
+        domain_area = self._domain_area_by_plot(group_cols)
+
         results = self._apply_two_stage_aggregation(
             data_with_strat=data_with_strat,
             metric_mappings={"CARBON_ADJ": "CONDITION_CARBON"},
             group_cols=group_cols,
             use_grm_adjustment=False,
+            domain_area=domain_area,
         )
 
         if not self.config.get("totals", True):
@@ -478,6 +482,7 @@ class CarbonEstimatorBase(BaseEstimator):
             results=results,
             plot_tree_data=plot_tree_data,
             group_cols=group_cols,
+            domain_area=domain_area,
         )
 
     def calculate_variance(self, agg_result: AggregationResult) -> pl.DataFrame:

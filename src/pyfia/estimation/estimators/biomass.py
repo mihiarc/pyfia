@@ -191,11 +191,15 @@ class BiomassEstimator(BaseEstimator):
             "CARBON_ADJ": "CONDITION_CARBON",
         }
 
+        # Per-acre denominator: the area of the whole domain (#146)
+        domain_area = self._domain_area_by_plot(group_cols)
+
         results = self._apply_two_stage_aggregation(
             data_with_strat=data_with_strat,
             metric_mappings=metric_mappings,
             group_cols=group_cols,
             use_grm_adjustment=False,
+            domain_area=domain_area,
         )
 
         # Rename columns to match expected output
@@ -221,6 +225,7 @@ class BiomassEstimator(BaseEstimator):
             results=results,
             plot_tree_data=plot_tree_data,
             group_cols=group_cols,
+            domain_area=domain_area,
         )
 
     def calculate_variance(
@@ -320,8 +325,13 @@ def biomass(
         string to a DuckDB/SQLite file or an existing FIA connection object.
     grp_by : str or list of str, optional
         Column name(s) to group results by. Can be any column from the
-        FIA tables used in the estimation (PLOT, COND, TREE). Common
-        grouping columns include:
+        FIA tables used in the estimation (PLOT, COND, TREE).
+        Condition and plot columns split the area the per-acre values divide
+        by, so each group is per acre of its own land. Tree columns (``SPCD``,
+        size classes) don't: each of their rows is per acre of the whole
+        domain, so the rows add up to the overall per-acre value.
+
+        Common grouping columns include:
 
         - 'FORTYPCD': Forest type code
         - 'OWNGRPCD': Ownership group (10=National Forest, 20=Other Federal,
@@ -377,6 +387,11 @@ def biomass(
     area_domain : str, optional
         SQL-like filter expression for area/condition-level filtering.
         Applied to COND table. Example: "OWNGRPCD == 40 AND FORTYPCD == 161".
+
+        The per-acre values divide by the area of the whole domain, so this
+        must name COND (or PLOT) columns only; a TREE-only column raises
+        ``ValueError`` (use ``tree_domain`` for those). ``tree_domain`` and
+        ``tree_type`` select trees, not land, and don't change the area.
     totals : bool, default True
         If True, include population-level total estimates in addition to
         per-acre values. Totals are expanded using FIA expansion factors.
@@ -412,7 +427,10 @@ def biomass(
         - **BIO_ACRE_VARIANCE**, **BIO_TOTAL_VARIANCE**, **CARB_ACRE_VARIANCE**, **CARB_TOTAL_VARIANCE** : float (if variance=True)
             Variance of the corresponding estimate (= the matching _SE squared)
         - **AREA_TOTAL** : float
-            Total area (acres) represented by the estimation
+            Area (acres) of the domain the per-acre values divide by: every
+            in-domain condition, with or without a tree, with its adjustment
+            factor, as ``area()`` estimates it. ``BIO_ACRE`` times
+            ``AREA_TOTAL`` equals ``BIO_TOTAL``.
         - **N_PLOTS** : int
             Number of FIA plots included in the estimation
         - **N_TREES** : int
@@ -464,7 +482,13 @@ def biomass(
     1. **Stage 1**: Aggregate trees to plot-condition level to ensure each
        condition's area proportion is counted exactly once.
     2. **Stage 2**: Apply expansion factors and calculate ratio-of-means
-       for per-acre estimates and population totals.
+       for per-acre estimates and population totals. The per-acre
+       denominator is the area of the domain, as ``area()`` estimates it for
+       the same ``land_type``, ``area_domain`` and ``plot_domain`` (every
+       in-domain condition, with or without a tree, with its adjustment
+       factor), so ``BIO_ACRE`` equals ``BIO_TOTAL`` divided by that area, as
+       in EVALIDator. Condition attributes in ``grp_by`` split the area;
+       species and size classes don't.
 
     This approach prevents the ~20x underestimation that would occur with
     single-stage aggregation where each tree contributes its condition
@@ -512,6 +536,8 @@ def biomass(
     ValueError
         If the specified biomass component column does not exist in the
         TREE table, or if grp_by contains invalid column names.
+        Also if ``area_domain`` names a TREE column that isn't in COND, since
+        the area the per-acre values divide by can't be computed from it.
     KeyError
         If specified columns in grp_by don't exist in the joined tables.
     RuntimeError

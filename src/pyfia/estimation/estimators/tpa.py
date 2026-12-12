@@ -176,11 +176,15 @@ class TPAEstimator(BaseEstimator):
         # Use shared two-stage aggregation method
         metric_mappings = {"TPA_ADJ": "CONDITION_TPA", "BAA_ADJ": "CONDITION_BAA"}
 
+        # Per-acre denominator: the area of the whole domain (#146)
+        domain_area = self._domain_area_by_plot(group_cols)
+
         results = self._apply_two_stage_aggregation(
             data_with_strat=data_with_strat,
             metric_mappings=metric_mappings,
             group_cols=group_cols,
             use_grm_adjustment=False,
+            domain_area=domain_area,
         )
 
         # Rename columns to match expected output
@@ -199,6 +203,7 @@ class TPAEstimator(BaseEstimator):
             results=results,
             plot_tree_data=plot_tree_data,
             group_cols=group_cols,
+            domain_area=domain_area,
         )
 
     def calculate_variance(
@@ -361,7 +366,13 @@ def tpa(
         automatically selects the most recent EXPVOL evaluation with a warning.
     grp_by : str or list of str, optional
         Column name(s) to group results by. Can be any column from the
-        TREE, PLOT, and COND tables. Common grouping columns include:
+        TREE, PLOT, and COND tables.
+        Condition and plot columns split the area the per-acre values divide
+        by, so each group is per acre of its own land. Tree columns (``SPCD``,
+        size classes) don't: each of their rows is per acre of the whole
+        domain, so the rows add up to the overall per-acre value.
+
+        Common grouping columns include:
 
         **Tree Attributes:**
         - 'SPCD': Species code (see REF_SPECIES)
@@ -432,6 +443,11 @@ def tpa(
         - "FORTYPCD IN (161, 162)": Specific forest types
         - "OWNGRPCD == 40": Private lands only
         - "PHYSCLCD == 31 AND STDSZCD == 1": Xeric sites with large trees
+
+        The per-acre values divide by the area of the whole domain, so this
+        must name COND (or PLOT) columns only; a TREE-only column raises
+        ``ValueError`` (use ``tree_domain`` for those). ``tree_domain`` and
+        ``tree_type`` select trees, not land, and don't change the area.
     totals : bool, default False
         If True, include population-level total estimates (TPA_TOTAL, BAA_TOTAL)
         in addition to per-acre values. Total estimates are expanded using
@@ -451,9 +467,11 @@ def tpa(
         - **[grouping columns]** : varies
             Any columns specified in grp_by parameter
         - **TPA** : float
-            Trees per acre
+            Trees per acre of the domain: ``TPA_TOTAL`` over the area of every
+            in-domain condition, with or without a tree, as ``area()``
+            estimates it
         - **BAA** : float
-            Basal area per acre (square feet)
+            Basal area per acre (square feet) of the same domain
         - **TPA_SE** : float
             Standard error of TPA estimate
         - **BAA_SE** : float
@@ -474,6 +492,14 @@ def tpa(
             Number of FIA plots in estimate
         - **N_TREES** : int
             Number of individual tree records
+        - **AREA_TOTAL** : float
+            Area (acres) of the domain the per-acre values divide by
+
+    Raises
+    ------
+    ValueError
+        If ``area_domain`` names a TREE column that isn't in COND, since the
+        area the per-acre values divide by can't be computed from it.
 
     See Also
     --------
@@ -508,8 +534,13 @@ def tpa(
         CONDITION_BAA = Σ(π × (DIA/24)² × TPA_UNADJ × ADJ_FACTOR) for each tree
 
     Stage 2 - Population Expansion:
-        TPA = Σ(CONDITION_TPA × EXPNS) / Σ(CONDPROP_UNADJ × EXPNS)
-        BAA = Σ(CONDITION_BAA × EXPNS) / Σ(CONDPROP_UNADJ × EXPNS)
+        TPA = Σ(CONDITION_TPA × EXPNS) / AREA
+        BAA = Σ(CONDITION_BAA × EXPNS) / AREA
+        AREA = Σ(CONDPROP_UNADJ × ADJ_FACTOR × EXPNS) over every condition in
+        the domain, with or without a tree: the area ``area()`` estimates for
+        the same ``land_type``, ``area_domain`` and ``plot_domain``.
+        Condition attributes in ``grp_by`` split AREA; species and size
+        classes don't.
 
     Where:
     - TPA_UNADJ: Unadjusted trees per acre from plot design

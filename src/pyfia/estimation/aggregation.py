@@ -11,7 +11,9 @@ Stage 1: Aggregate metrics to plot-condition level
 
 Stage 2: Apply expansion factors for population estimates
     - Condition-level values are expanded using stratification factors (EXPNS)
-    - Per-acre estimates = sum(metric x EXPNS) / sum(CONDPROP_UNADJ x EXPNS)
+    - Per-acre estimates = sum(metric x EXPNS) / domain area, where the domain
+      area is sum(CONDPROP_UNADJ x ADJ_FACTOR x EXPNS) over every condition in
+      the domain, as area() computes it (#146)
 
 These functions are stateless and operate on Polars DataFrames/LazyFrames,
 making them easy to test and reuse across different estimators.
@@ -176,6 +178,54 @@ def aggregate_to_population_level(
         return condition_agg.select(final_agg_exprs)
 
 
+def attach_domain_area(
+    results_df: pl.DataFrame,
+    domain_area: pl.DataFrame,
+    group_cols: list[str],
+) -> pl.DataFrame:
+    """
+    Replace AREA_TOTAL with the expanded area of the whole estimation domain.
+
+    The per-acre denominator is the area of every condition in the domain
+    (land type, ``area_domain`` and ``plot_domain``), with the adjustment
+    factor for nonsampled area, whether or not the condition holds a
+    qualifying tree. That is the area ``area()`` estimates, and EVALIDator
+    divides by it (#146). Grouping columns found in ``domain_area`` (condition
+    and plot attributes) split the area; tree attributes such as SPCD don't,
+    so each of their rows is divided by the area of the whole domain.
+
+    Parameters
+    ----------
+    results_df : pl.DataFrame
+        Population-level results with an AREA_TOTAL column to replace
+    domain_area : pl.DataFrame
+        One row per plot (and condition-level group) with EXPNS and ``x_i``,
+        the plot's adjusted in-domain condition proportion
+    group_cols : list[str]
+        Grouping columns of ``results_df``
+
+    Returns
+    -------
+    pl.DataFrame
+        ``results_df`` with AREA_TOTAL from the domain area (0 where a group
+        has no domain area)
+    """
+    from .variance import join_on_group_keys
+
+    area_group_cols = [c for c in group_cols if c in domain_area.columns]
+    area_expr = (pl.col("x_i") * pl.col("EXPNS")).sum().alias("AREA_TOTAL")
+    results_df = results_df.drop("AREA_TOTAL", strict=False)
+
+    if area_group_cols:
+        area_totals = domain_area.group_by(area_group_cols).agg(area_expr)
+        results_df = join_on_group_keys(results_df, area_totals, area_group_cols)
+    else:
+        total = domain_area.select(area_expr).item()
+        results_df = results_df.with_columns(pl.lit(total).alias("AREA_TOTAL"))
+
+    return results_df.with_columns(pl.col("AREA_TOTAL").cast(pl.Float64).fill_null(0.0))
+
+
 def compute_per_acre_values(
     results_df: pl.DataFrame,
     metric_mappings: dict[str, str],
@@ -183,13 +233,14 @@ def compute_per_acre_values(
     """
     Calculate per-acre values using ratio-of-means and clean up intermediate columns.
 
-    Per-acre estimates = sum(metric x EXPNS) / sum(CONDPROP_UNADJ x EXPNS)
+    Per-acre estimates = sum(metric x EXPNS) / AREA_TOTAL
 
     Parameters
     ----------
     results_df : pl.DataFrame
         Population-level results from aggregate_to_population_level with
-        numerator, total, and area columns
+        numerator, total, and area columns (AREA_TOTAL from
+        attach_domain_area when the domain area is known)
     metric_mappings : dict[str, str]
         Mapping of adjusted metrics to condition-level aggregates
 
@@ -245,6 +296,7 @@ def apply_two_stage_aggregation(
     metric_mappings: dict[str, str],
     group_cols: list[str],
     use_grm_adjustment: bool = False,
+    domain_area: pl.DataFrame | None = None,
 ) -> pl.DataFrame:
     """
     Apply FIA's two-stage aggregation methodology for statistically valid estimates.
@@ -277,6 +329,13 @@ def apply_two_stage_aggregation(
         If False, use standard DIA-based adjustments (volume/biomass/tpa).
         Note: This parameter is currently unused but reserved for future GRM
         adjustments in the aggregation logic.
+    domain_area : pl.DataFrame, optional
+        Adjusted in-domain area per plot, from
+        ``BaseEstimator._domain_area_by_plot()``. When given, per-acre values
+        divide by the area of the whole domain (attach_domain_area). Without
+        it they divide by sum(CONDPROP_UNADJ x EXPNS) over the conditions
+        that hold a qualifying tree, unadjusted, which overstates per-acre
+        values (#146).
 
     Returns
     -------
@@ -294,7 +353,7 @@ def apply_two_stage_aggregation(
 
     Stage 2: Apply expansion factors and calculate ratio-of-means
         - Condition-level values are expanded using stratification factors (EXPNS)
-        - Per-acre estimates = sum(metric x EXPNS) / sum(CONDPROP_UNADJ x EXPNS)
+        - Per-acre estimates = sum(metric x EXPNS) / domain area
 
     This method eliminates ~400-600 lines of duplicated code across 6 estimators
     while ensuring consistent, correct results that match EVALIDator.
@@ -339,6 +398,8 @@ def apply_two_stage_aggregation(
 
     # Collect and compute per-acre values
     results_df: pl.DataFrame = results.collect()
+    if domain_area is not None:
+        results_df = attach_domain_area(results_df, domain_area, group_cols)
     results_df = compute_per_acre_values(results_df, metric_mappings)
 
     return results_df
@@ -347,6 +408,7 @@ def apply_two_stage_aggregation(
 __all__ = [
     "aggregate_to_condition_level",
     "aggregate_to_population_level",
+    "attach_domain_area",
     "compute_per_acre_values",
     "apply_two_stage_aggregation",
 ]

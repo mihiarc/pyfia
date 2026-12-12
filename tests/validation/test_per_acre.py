@@ -22,6 +22,15 @@ from .conftest import (
 FOREST_AREA_SNUM = 2
 PRIVATE = 40
 
+# OWNGRPCD -> the words EVALIDator's group label ("0001 National Forest", ...)
+# carries for it.
+OWNGRP_LABELS = {
+    10: "national forest",
+    20: "other federal",
+    30: "state and local",
+    40: "private",
+}
+
 # id, estimator, kwargs, ACRE column, EVALIDator numerator snum
 ESTIMATORS = [
     ("biomass", biomass, {"tree_type": "live"}, "BIO_ACRE", 10),
@@ -64,15 +73,19 @@ class TestPerAcreRatio:
             result = estimator(db, land_type="forest", grp_by="OWNGRPCD", **kw)
         evs = _ratio(evalidator_client, snum, rselected="Ownership group")
 
-        # EVALIDator labels its groups "0001 National Forest" ... "0004 Private",
-        # in OWNGRPCD order (10, 20, 30, 40).
-        groups = dict(zip(result["OWNGRPCD"], result.iter_rows(named=True)))
-        assert sorted(groups) == [10, 20, 30, 40]
-        assert len(evs) == 4
-        for code, ev in zip(sorted(groups), evs):
+        # Match each EVALIDator group to a pyFIA group by its label, not by
+        # row position.
+        groups = {row["OWNGRPCD"]: row for row in result.iter_rows(named=True)}
+        assert sorted(groups) == sorted(OWNGRP_LABELS)
+        assert len(evs) == len(OWNGRP_LABELS)
+        for ev in evs:
+            label = ev["GRP1"].lower()
+            (code,) = [c for c, name in OWNGRP_LABELS.items() if name in label]
             row = groups[code]
-            assert values_match(row[col], ev["RATIO_ESTIMATE"], rel_tol=1e-9), code
-            assert se_values_match(row[f"{col}_SE"], ev["RATIO_SE"], rel_tol=1e-6), code
+            assert values_match(row[col], ev["RATIO_ESTIMATE"], rel_tol=1e-9), label
+            assert se_values_match(row[f"{col}_SE"], ev["RATIO_SE"], rel_tol=1e-6), (
+                label
+            )
 
     def test_area_domain(
         self, fia_db, evalidator_client, _id, estimator, kw, col, snum

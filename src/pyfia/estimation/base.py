@@ -8,6 +8,7 @@ straightforward approach without unnecessary abstractions.
 from __future__ import annotations
 
 import logging
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
@@ -543,7 +544,7 @@ class BaseEstimator(ABC):
         Raises
         ------
         ValueError
-            If ``area_domain`` names a column that isn't in COND, so the
+            If ``area_domain`` names a TREE column that isn't in COND, so the
             domain's area can't be computed.
         """
         cond_schema = set(self.db._reader.get_table_schema("COND").keys())
@@ -568,15 +569,24 @@ class BaseEstimator(ABC):
 
         area_domain = self.config.get("area_domain")
         if area_domain:
-            domain_cols = DomainExpressionParser.extract_columns(area_domain)
-            missing = [c for c in domain_cols if c not in cond_schema]
-            if missing:
+            # extract_columns also returns function names (COALESCE) and, from
+            # quoted values ('MACR', or 'SUBP', which is also a TREE column),
+            # words that aren't columns; all are valid in a COND expression.
+            # Only a name that is a TREE column and not a COND column is a
+            # tree attribute the domain's area can't be computed from.
+            tree_schema = set(self.db._reader.get_table_schema("TREE").keys())
+            unquoted = re.sub(r"'[^']*'|\"[^\"]*\"", " ", area_domain)
+            domain_cols = DomainExpressionParser.extract_columns(unquoted)
+            tree_only = [
+                c for c in domain_cols if c in tree_schema and c not in cond_schema
+            ]
+            if tree_only:
                 raise ValueError(
-                    f"area_domain column(s) {missing} are not in COND, so the "
+                    f"area_domain column(s) {tree_only} are not in COND, so the "
                     "area of the domain (the per-acre denominator) can't be "
                     "computed. Use tree_domain for tree attributes."
                 )
-            cond_cols.extend(domain_cols)
+            cond_cols.extend(c for c in domain_cols if c in cond_schema)
         cond_cols.extend(c for c in area_group_cols if c in cond_schema)
         cond_cols = list(dict.fromkeys(cond_cols))
 

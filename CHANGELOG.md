@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - By `OWNGRPCD`, live biomass per acre goes from 101.06 to 100.07 on national forest and from 57.07 to 53.66 on private land; every group's value and SE equal EVALIDator's.
   - Condition attributes in `grp_by` (`OWNGRPCD`, `FORTYPCD`, …) split the area, so each group divides by its own area; they match EVALIDator's ratio estimates by ownership group. Tree attributes (`by_species`, `by_size_class`, `SPCD`) don't split it: each species or size-class row is now per acre of the whole domain, and the rows add up to the overall per-acre value. They used to be per acre of the conditions where that species or size class occurs.
   - The per-acre SE is the ratio-of-means SE with the same area as X (Bechtold & Patterson 2005, section 4.2).
-  - `area_domain` must name COND columns, since it defines the land the per-acre values divide by. A TREE column there (`area_domain="DIA > 5"`) now raises `ValueError` and points to `tree_domain`; it used to filter trees and leave the denominator to the conditions that kept one.
+  - `area_domain` must name COND columns, since it defines the land the per-acre values divide by. A TREE-only column there (`area_domain="DIA > 5"`) now raises `ValueError` and points to `tree_domain`; it used to filter trees and leave the denominator to the conditions that kept one.
   - Growth, mortality and removals (`*_ACRE` of the GRM estimators) and `carbon_pool()` still divide by the tree-bearing area. Which evaluation's area they should divide by needs its own decision.
 
 ### Tests

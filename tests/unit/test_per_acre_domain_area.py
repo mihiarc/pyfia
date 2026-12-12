@@ -112,6 +112,76 @@ def test_area_domain_on_a_tree_column_raises(fiadb_fixture_path):
         _run(fiadb_fixture_path, lambda db: pyfia.volume(db, area_domain="DIA > 5"))
 
 
+def test_area_domain_macro_basis_is_not_a_column(fiadb_fixture_path):
+    """The review's example: 'MACR' is a value. No fixture plot is macroplot
+    based, so there is no land to divide by, but the check must not raise."""
+    _run(
+        fiadb_fixture_path,
+        lambda db: pyfia.volume(db, area_domain="PROP_BASIS == 'MACR'"),
+    )
+
+
+@pytest.mark.parametrize(
+    ("area_domain", "same_land"),
+    [
+        ("PROP_BASIS == 'SUBP'", None),
+        ("COALESCE(STDAGE, 0) > 50", "STDAGE > 50"),
+    ],
+)
+def test_area_domain_quoted_values_and_functions_are_not_columns(
+    fiadb_fixture_path, area_domain, same_land
+):
+    """Quoted values and function names aren't column names, so valid COND
+    expressions pass the check. (area() itself can't read them, so the area is
+    checked against a spelling it can, where there is one.)"""
+    result = _run(
+        fiadb_fixture_path, lambda db: pyfia.volume(db, area_domain=area_domain)
+    )
+    row = result.row(0, named=True)
+    implied_area = row["VOLCFNET_TOTAL"] / row["VOLCFNET_ACRE"]
+
+    assert 0 < implied_area <= _area(fiadb_fixture_path)["AREA"][0] * (1 + 1e-9)
+    if same_land:
+        assert implied_area == pytest.approx(
+            _area(fiadb_fixture_path, area_domain=same_land)["AREA"][0], rel=1e-9
+        )
+
+
+def test_area_domain_mixing_cond_and_tree_columns_raises(fiadb_fixture_path):
+    with pytest.raises(ValueError, match=r"\['DIA'\] are not in COND"):
+        _run(
+            fiadb_fixture_path,
+            lambda db: pyfia.volume(db, area_domain="STDAGE > 50 AND DIA > 5"),
+        )
+
+
+def test_grp_by_cond_column_with_species(fiadb_fixture_path):
+    """A COND column splits the area and SPCD doesn't: each (OWNGRPCD, SPCD)
+    row divides by its ownership group's whole area, so the species rows of a
+    group add up to that group's per-acre value."""
+    mixed = _run(
+        fiadb_fixture_path,
+        lambda db: pyfia.volume(db, grp_by=["OWNGRPCD", "SPCD"]),
+    )
+    by_group = _run(fiadb_fixture_path, lambda db: pyfia.volume(db, grp_by="OWNGRPCD"))
+    areas = _area(fiadb_fixture_path, grp_by="OWNGRPCD")
+
+    joined = mixed.join(areas.select("OWNGRPCD", "AREA"), on="OWNGRPCD")
+    assert joined.height == mixed.height
+    for row in joined.iter_rows(named=True):
+        assert row["VOLCFNET_ACRE"] == pytest.approx(
+            row["VOLCFNET_TOTAL"] / row["AREA"], rel=1e-9
+        )
+
+    sums = mixed.group_by("OWNGRPCD").agg(pl.col("VOLCFNET_ACRE").sum())
+    for row in sums.join(by_group, on="OWNGRPCD", suffix="_group").iter_rows(
+        named=True
+    ):
+        assert row["VOLCFNET_ACRE"] == pytest.approx(
+            row["VOLCFNET_ACRE_group"], rel=1e-9
+        )
+
+
 # EVALIDator-style plot values: aboveground live-tree biomass (dry short tons)
 # and adjusted forest-land area per plot, with each plot's stratum design.
 PLOT_SQL = f"""

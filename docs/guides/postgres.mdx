@@ -24,7 +24,7 @@ Keep the password out of the URI. The `postgres` extension uses libpq, so either
 - Environment variables: `PGPASSWORD`, and optionally `PGHOST`, `PGUSER`, `PGDATABASE`.
 - A [`~/.pgpass`](https://www.postgresql.org/docs/current/libpq-pgpass.html) file.
 
-If the URI does carry a password, pyFIA removes it from log messages, connection errors and `db.provenance()`.
+If the URI does carry a password, pyFIA removes it from `db.db_path`, log messages, connection errors and `db.provenance()`.
 
 ## First connection
 

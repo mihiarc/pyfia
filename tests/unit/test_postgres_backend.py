@@ -5,7 +5,8 @@ patched to attach a DuckDB copy of the Alabama fixture as catalog ``fiadb``,
 with lower-case table and column names in schema ``fia``. PostgreSQL folds
 unquoted names to lower case, so a mirror whose tables were created without
 quoting (``CREATE TABLE PLOT ...``) has them that way. Schema ``fia_upper``
-holds the same tables created with quoted upper-case names.
+holds the same tables created with quoted upper-case names, and schema
+``fia_types`` a small PLOT with a 23-digit numeric CN.
 """
 
 from __future__ import annotations
@@ -14,11 +15,12 @@ import duckdb
 import polars as pl
 import pytest
 
-from pyfia import FIA, area, tpa
+from pyfia import FIA, FIADataReader, area, tpa
 from pyfia.core.backends import PostgresBackend
 from pyfia.core.exceptions import ConnectionError
 
 URI = "postgresql://reader:s3cret@db.example.org:5432/fiadb"
+LONG_CN = "12345678901234567890123"  # 23 digits, beyond BIGINT and float64
 
 
 @pytest.fixture(scope="module")
@@ -34,8 +36,6 @@ def mirror_path(fiadb_fixture_path, tmp_path_factory):
                 "WHERE table_catalog = 'src'"
             ).fetchall()
         ]
-        # fia: lower-case names, as unquoted CREATE TABLE leaves them;
-        # fia_upper: names created quoted, in upper case.
         for schema, case in (("fia", str.lower), ("fia_upper", str.upper)):
             con.execute(f"CREATE SCHEMA {schema}")
             for table in tables:
@@ -51,6 +51,12 @@ def mirror_path(fiadb_fixture_path, tmp_path_factory):
                     f'CREATE TABLE {schema}."{case(table)}" '
                     f'AS SELECT {select} FROM src."{table}"'
                 )
+        con.execute("CREATE SCHEMA fia_types")
+        con.execute(
+            "CREATE TABLE fia_types.plot AS SELECT "
+            f"CAST('{LONG_CN}' AS DECIMAL(23,0)) AS cn, '{LONG_CN}' AS prev_plt_cn, "
+            "CAST(33.123456 AS DECIMAL(9,6)) AS lat, 2022 AS invyr"
+        )
     return path
 
 
@@ -98,17 +104,39 @@ def test_tables_load_with_fiadb_names_and_types(pg_mirror, fiadb_fixture, schema
         )
 
 
-def test_provenance(pg_mirror):
-    with FIA(URI + "?sslmode=require", schema="fia") as pg:
+def test_long_cn_and_numeric_types(pg_mirror):
+    with FIA(URI, schema="fia_types") as pg:
+        plot = pg.load_table("PLOT").collect()
+    assert plot.schema == {
+        "CN": pl.Utf8,
+        "PREV_PLT_CN": pl.Utf8,
+        "LAT": pl.Float64,
+        "INVYR": pl.Int64,
+    }
+    assert plot.row(0) == (LONG_CN, LONG_CN, 33.123456, 2022)
+
+
+# URI delimiters, raw and percent-encoded
+PASSWORDS = ["s3cret", "pa/ss", "p@ss", "pa?ss", "pa#ss", "pa%2Fss"]
+
+
+@pytest.mark.parametrize("password", PASSWORDS)
+def test_provenance(pg_mirror, password):
+    uri = f"postgresql://reader:{password}@db.example.org:5432/fiadb?sslmode=require"
+    with FIA(uri, schema="fia") as pg:
         stamp = pg.provenance()
+        db_path = pg.db_path
     # The password and query string are scrubbed from the reported URI
-    assert stamp["database"] == "postgresql://reader@db.example.org:5432/fiadb"
+    redacted = "postgresql://reader@db.example.org:5432/fiadb"
+    assert db_path == stamp["database"] == redacted
+    assert FIADataReader(uri, schema="fia").db_path == redacted
     # REF_FIADB_VERSION was read through the mirror (provenance() hides errors)
     assert stamp["fiadb_version"] == "FIADB_1.9.4.00"
 
 
 @pytest.mark.network  # INSTALL postgres downloads the extension on first use
-def test_connection_error_omits_password():
+@pytest.mark.parametrize("password", PASSWORDS)
+def test_connection_error_omits_password(password):
     with pytest.raises(ConnectionError) as exc:
-        FIA("postgresql://reader:s3cret@127.0.0.1:1/fiadb")
-    assert "s3cret" not in str(exc.value)
+        FIA(f"postgresql://reader:{password}@127.0.0.1:1/fiadb")
+    assert password not in str(exc.value)

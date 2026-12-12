@@ -105,7 +105,8 @@ class FIA:
     Attributes
     ----------
     db_path : str | Path
-        Path to the DuckDB database or MotherDuck connection string.
+        Path to the DuckDB database, MotherDuck connection string, or
+        PostgreSQL URI without its password.
     tables : dict[str, pl.LazyFrame]
         Loaded FIA tables as lazy frames.
     evalid : list of int or None
@@ -136,9 +137,11 @@ class FIA:
             Backend options, such as ``schema`` for PostgreSQL (default
             "public") or ``memory_limit`` and ``threads`` for DuckDB.
         """
+        # As given, password included, for reopening; db_path omits the password.
+        self._source = db_path
         self._backend_kwargs = backend_kwargs
         if is_remote_uri(db_path):
-            self.db_path = str(db_path)
+            self.db_path = redact_uri(str(db_path))
         else:
             self.db_path = Path(db_path)
             if not self.db_path.exists():
@@ -361,9 +364,7 @@ class FIA:
             "fiadb_version": fiadb_version,
             "evalids": list(self.evalid) if self.evalid else None,
             "state_filter": list(self.state_filter) if self.state_filter else None,
-            "database": redact_uri(self.db_path)
-            if isinstance(self.db_path, str)
-            else str(self.db_path),
+            "database": str(self.db_path),
             "database_bytes": database_bytes,
             "database_modified": database_modified,
             "database_sha256": database_sha256,

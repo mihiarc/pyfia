@@ -14,6 +14,7 @@ from typing import Literal, overload
 import polars as pl
 
 from .backends import DatabaseBackend, create_backend, is_remote_uri
+from .backends.postgres_backend import redact_uri
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +56,7 @@ class FIADataReader:
                 - For PostgreSQL: schema, memory_limit, threads
         """
         if is_remote_uri(db_path):
-            self.db_path = str(db_path)
+            self.db_path = redact_uri(str(db_path))
         else:
             self.db_path = Path(db_path)
             if not self.db_path.exists():

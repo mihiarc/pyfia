@@ -134,8 +134,8 @@ def compare_panel_to_removals(
     # === Load panel data ===
     # Panel now uses GRM tables directly, matching the tree_type/land_type
     # to the correct GRM column suffixes
-    # Get path and backend options from FIA instance if needed
-    db_path = db.db_path if isinstance(db, FIA) else db
+    # _source, not db_path: db_path omits a PostgreSQL password
+    db_path = db._source if isinstance(db, FIA) else db
     backend_kwargs = db._backend_kwargs if isinstance(db, FIA) else {}
 
     with FIA(db_path, **backend_kwargs) as fia_db:
@@ -608,8 +608,8 @@ def diagnose_panel_removals_diff(
     pl.DataFrame
         Tree fate counts showing distribution of fates
     """
-    # Get path and backend options from FIA instance if needed
-    db_path = db.db_path if isinstance(db, FIA) else db
+    # _source, not db_path: db_path omits a PostgreSQL password
+    db_path = db._source if isinstance(db, FIA) else db
     backend_kwargs = db._backend_kwargs if isinstance(db, FIA) else {}
 
     with FIA(db_path, **backend_kwargs) as fia_db:

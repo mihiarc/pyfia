@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any
-from urllib.parse import parse_qs, urlsplit, urlunsplit
+from urllib.parse import parse_qs, unquote
 
 import duckdb
 
@@ -24,12 +24,36 @@ logger = logging.getLogger(__name__)
 POSTGRES_PREFIXES = ("postgresql://", "postgres://")
 
 
+def _split_password(uri: str) -> tuple[str, str, str]:
+    """Split ``uri`` around its password: ``(scheme://user, password, @host...)``.
+
+    The password runs to the last ``@``, so it may hold an unencoded ``/``,
+    ``?``, ``#`` or ``@``.
+    """
+    head, at, tail = uri.rpartition("@")
+    scheme, sep, userinfo = head.partition("://")
+    user, _, password = userinfo.partition(":")
+    return f"{scheme}{sep}{user}", password, at + tail
+
+
+def _split_secrets(uri: str) -> tuple[str, list[str]]:
+    """Return ``uri`` without its password and query string, and the secrets.
+
+    A ``password`` query parameter counts as a secret too.
+    """
+    before, password, after = _split_password(uri)
+    redacted = before + after.split("?")[0].split("#")[0]
+    secrets = parse_qs(uri.partition("?")[2]).get("password", [])
+    if password:
+        secrets += [password, unquote(password)]
+    for secret in secrets:
+        redacted = redacted.replace(secret, "***")
+    return redacted, secrets
+
+
 def redact_uri(uri: str) -> str:
     """Return ``uri`` without its password and query string."""
-    parts = urlsplit(uri)
-    userinfo, at, hosts = parts.netloc.rpartition("@")
-    netloc = userinfo.partition(":")[0] + at + hosts
-    return urlunsplit((parts.scheme, netloc, parts.path, "", ""))
+    return _split_secrets(uri)[0]
 
 
 class PostgresBackend(DuckDBBackend):
@@ -67,6 +91,13 @@ class PostgresBackend(DuckDBBackend):
         **kwargs : Any
             Ignored; accepted for parity with the other backends.
         """
+        # libpq misparses an unencoded '/' or '@' in the password and quotes
+        # part of the password in its error. A URI with no password but an '@'
+        # in a query parameter is misread as having one.
+        before, password, after = _split_password(uri)
+        if password:
+            password = password.replace("/", "%2F").replace("@", "%40")
+            uri = f"{before}:{password}{after}"
         # DatabaseBackend.__init__ requires a file on disk, so it is not called.
         self._uri = uri
         self.db_path = redact_uri(uri)  # type: ignore[assignment]
@@ -108,11 +139,7 @@ class PostgresBackend(DuckDBBackend):
 
     def _redact(self, message: str) -> str:
         """Remove the URI's password from an error message."""
-        parts = urlsplit(self._uri)
-        secrets = parse_qs(parts.query).get("password", [])
-        if parts.password:
-            secrets.append(parts.password)
-        for secret in secrets:
+        for secret in _split_secrets(self._uri)[1]:
             message = message.replace(secret, "***")
         return message
 

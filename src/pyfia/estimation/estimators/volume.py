@@ -332,7 +332,13 @@ def volume(
         string to a DuckDB/SQLite file or an existing FIA connection object.
     grp_by : str or list of str, optional
         Column name(s) to group results by. Can be any column from the
-        TREE, COND, and PLOT tables. Common grouping columns include:
+        TREE, COND, and PLOT tables.
+        Condition and plot columns split the area the per-acre values divide
+        by, so each group is per acre of its own land. Tree columns (``SPCD``,
+        size classes) don't: each of their rows is per acre of the whole
+        domain, so the rows add up to the overall per-acre value.
+
+        Common grouping columns include:
 
         **Tree Characteristics:**
         - 'SPCD': Species code (see REF_SPECIES table)
@@ -418,6 +424,11 @@ def volume(
         - "FORTYPCD IN (161, 162)": Specific forest types
         - "OWNGRPCD == 40": Private lands only
         - "SLOPE < 30 AND ASPECT BETWEEN 135 AND 225": Gentle south-facing slopes
+
+        The per-acre values divide by the area of the whole domain, so this
+        must name COND (or PLOT) columns only; a TREE-only column raises
+        ``ValueError`` (use ``tree_domain`` for those). ``tree_domain`` and
+        ``tree_type`` select trees, not land, and don't change the area.
     totals : bool, default True
         If True, include total volume estimates expanded to population level.
         If False, only return per-acre values.
@@ -458,7 +469,10 @@ def volume(
         - **N_TREES** : int
             Number of trees in estimate
         - **AREA_TOTAL** : float
-            Total area (acres) represented by the estimation
+            Area (acres) of the domain the per-acre values divide by: every
+            in-domain condition, with or without a tree, with its adjustment
+            factor, as ``area()`` estimates it. ``VOLCFNET_ACRE`` times
+            ``AREA_TOTAL`` equals ``VOLCFNET_TOTAL``.
         - **VOLCFNET_TOTAL** : float (if totals=True)
             Total volume expanded to population level
         - **VOLCFNET_TOTAL_SE** : float (if totals=True)
@@ -617,6 +631,8 @@ def volume(
         If invalid parameter values are provided, if required tables
         (TREE, COND, PLOT) are not found in the database, or if variance
         is requested but tree-level data is unavailable.
+        Also if ``area_domain`` names a TREE column that isn't in COND, since
+        the area the per-acre values divide by can't be computed from it.
     KeyError
         If specified columns in grp_by don't exist in the joined tables.
     """

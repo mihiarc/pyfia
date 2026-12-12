@@ -11,6 +11,8 @@ holds the same tables created with quoted upper-case names, and schema
 
 from __future__ import annotations
 
+from urllib.parse import quote, unquote
+
 import duckdb
 import polars as pl
 import pytest
@@ -21,6 +23,8 @@ from pyfia.core.exceptions import ConnectionError
 
 URI = "postgresql://reader:s3cret@db.example.org:5432/fiadb"
 LONG_CN = "12345678901234567890123"  # 23 digits, beyond BIGINT and float64
+# URI delimiters, raw and percent-encoded
+PASSWORDS = ["s3cret", "pa/ss", "p@ss", "pa?ss", "pa#ss", "pa%2Fss"]
 
 
 @pytest.fixture(scope="module")
@@ -116,10 +120,6 @@ def test_long_cn_and_numeric_types(pg_mirror):
     assert plot.row(0) == (LONG_CN, LONG_CN, 33.123456, 2022)
 
 
-# URI delimiters, raw and percent-encoded
-PASSWORDS = ["s3cret", "pa/ss", "p@ss", "pa?ss", "pa#ss", "pa%2Fss"]
-
-
 @pytest.mark.parametrize("password", PASSWORDS)
 def test_provenance(pg_mirror, password):
     uri = f"postgresql://reader:{password}@db.example.org:5432/fiadb?sslmode=require"
@@ -139,4 +139,6 @@ def test_provenance(pg_mirror, password):
 def test_connection_error_omits_password(password):
     with pytest.raises(ConnectionError) as exc:
         FIA(f"postgresql://reader:{password}@127.0.0.1:1/fiadb")
-    assert password not in str(exc.value)
+    # The backend passes DuckDB an encoded password, which DuckDB echoes back
+    for form in (password, quote(password, safe=""), unquote(password)):
+        assert form not in str(exc.value)

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `carbon_flux()` now returns estimates by species with `by_species=True` or `grp_by="SPCD"` (#200). Each species uses the full domain area for per-acre estimates. When grouped by ownership as well, each species uses the area of its ownership group.
+
 ## [1.10.0] - 2026-12-11
 
 The scalar NSVB reference implementation leaves the package, which removes

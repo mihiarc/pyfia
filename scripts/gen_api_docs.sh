@@ -33,7 +33,7 @@ uv run --with mdxify mdxify \
   pyfia.reference \
   pyfia.evalidator \
   --output-dir docs/api --docstring-style numpy --format mdx --no-update-nav \
-  --repo-url https://github.com/mihiarc/pyfia --branch main
+  --repo-url https://github.com/lowfloor-data/pyfia --branch main
 
 # Drop low-level/internal pages we don't surface in the public nav.
 rm -f \

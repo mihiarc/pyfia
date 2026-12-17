@@ -7,7 +7,7 @@ Biomass queries apply species-specific wood and bark properties (specific gravit
 
 ## Colorado — above-ground dry biomass by species group
 
-<Info>**EVALID:** 82101 (Colorado 2021) · **Result:** 1.096 billion tons across 10 species groups (spruce 26.4%, aspen 22.6%) · [source](https://github.com/mihiarc/pyfia/blob/main/reference/queries/biomass_carbon/colorado_biomass_by_species_group.sql)</Info>
+<Info>**EVALID:** 82101 (Colorado 2021) · **Result:** 1.096 billion tons across 10 species groups (spruce 26.4%, aspen 22.6%) · [source](https://github.com/lowfloor-data/pyfia/blob/main/reference/queries/biomass_carbon/colorado_biomass_by_species_group.sql)</Info>
 
 Uses `DRYBIO_AG` with a species-specific green-to-dry conversion, grouped by `SPGRPCD`.
 
@@ -91,8 +91,8 @@ ORDER BY total_biomass_tons DESC;
 
 ## North Carolina — merchantable bole biomass
 
-<Info>**EVALID:** 372301 (North Carolina 2023) · **Result:** 1.56 billion green short tons (live timber species ≥5" DBH), by diameter class and species · [source](https://github.com/mihiarc/pyfia/blob/main/reference/queries/biomass_carbon/north_carolina_merchantable_biomass.sql)</Info>
+<Info>**EVALID:** 372301 (North Carolina 2023) · **Result:** 1.56 billion green short tons (live timber species ≥5" DBH), by diameter class and species · [source](https://github.com/lowfloor-data/pyfia/blob/main/reference/queries/biomass_carbon/north_carolina_merchantable_biomass.sql)</Info>
 
-Sums the merchantable bole (`DRYBIO_BOLE + DRYBIO_BOLE_BARK`) on a green-weight basis, broken out by diameter class and species. See the [source file](https://github.com/mihiarc/pyfia/blob/main/reference/queries/biomass_carbon/north_carolina_merchantable_biomass.sql) for the full diameter-class formatting.
+Sums the merchantable bole (`DRYBIO_BOLE + DRYBIO_BOLE_BARK`) on a green-weight basis, broken out by diameter class and species. See the [source file](https://github.com/lowfloor-data/pyfia/blob/main/reference/queries/biomass_carbon/north_carolina_merchantable_biomass.sql) for the full diameter-class formatting.
 
 <Tip>The Python equivalent is [`biomass()`](/api/pyfia-estimation-estimators-biomass), which returns biomass and carbon columns and applies the carbon fraction for you.</Tip>

@@ -24,7 +24,7 @@ References
 
 ## Functions
 
-### `write_provenance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/downloader/provenance.py#L45" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `write_provenance` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/downloader/provenance.py#L45" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 write_provenance(db_path: Path, archives: list[dict[str, Any]], call: str) -> None
@@ -40,7 +40,7 @@ Write the ``PYFIA_PROVENANCE`` table into a built database.
 - `call`: The ``download()`` call that built the database, as text.
 
 
-### `read_provenance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/downloader/provenance.py#L101" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `read_provenance` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/downloader/provenance.py#L101" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 read_provenance(db_path: str | Path) -> list[dict[str, Any]] | None

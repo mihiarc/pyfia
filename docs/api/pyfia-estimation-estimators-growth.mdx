@@ -16,7 +16,7 @@ TREE_GRM_BEGIN tables following EVALIDator approach.
 
 ## Functions
 
-### `growth` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L545" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `growth` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L545" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 growth(db: str | FIA, grp_by: str | list[str] | None = None, by_species: bool = False, by_size_class: bool = False, size_class_type: str = 'standard', land_type: str = 'forest', tree_type: str = 'gs', measure: str = 'volume', tree_domain: str | None = None, area_domain: str | None = None, totals: bool = True, variance: bool = False, most_recent: bool = False) -> pl.DataFrame
@@ -84,7 +84,7 @@ Growth by species (tree count):
 
 ## Classes
 
-### `GrowthEstimator` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L25" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `GrowthEstimator` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L25" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 
 Growth estimator for FIA data using GRM methodology.
@@ -96,7 +96,7 @@ Follows EVALIDator methodology with component-based calculations.
 
 **Methods:**
 
-#### `component_type` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L35" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `component_type` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L35" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 component_type(self) -> Literal['growth', 'mortality', 'removals']
@@ -105,7 +105,7 @@ component_type(self) -> Literal['growth', 'mortality', 'removals']
 Return 'growth' as the GRM component type.
 
 
-#### `load_data` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L44" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `load_data` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L44" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 load_data(self) -> pl.LazyFrame | None
@@ -117,7 +117,7 @@ Growth requires complex join pattern with BEGINEND cross-join.
 Cannot use the simple GRM loading pattern.
 
 
-#### `apply_filters` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L267" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `apply_filters` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L267" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 apply_filters(self, data: pl.LazyFrame) -> pl.LazyFrame
@@ -129,7 +129,7 @@ CRITICAL: Include ALL components for BEGINEND cross-join methodology.
 Do NOT filter by COND_STATUS_CD - GRM columns already handle land basis.
 
 
-#### `calculate_values` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L325" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_values` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L325" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_values(self, data: pl.LazyFrame) -> pl.LazyFrame
@@ -143,7 +143,7 @@ Implements EVALIDator's ONEORTWO logic:
 Sum across ONEORTWO rows gives NET growth = ending - beginning
 
 
-#### `aggregate_results` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L422" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `aggregate_results` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L422" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 aggregate_results(self, data: pl.LazyFrame | None) -> AggregationResult
@@ -156,7 +156,7 @@ Aggregate growth with two-stage aggregation.
 explicit variance calculation.
 
 
-#### `calculate_variance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L494" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_variance` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L494" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_variance(self, agg_result: AggregationResult) -> pl.DataFrame
@@ -174,7 +174,7 @@ aggregate_results().
 - Results with variance columns added.
 
 
-#### `format_output` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L536" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `format_output` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/growth.py#L536" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 format_output(self, results: pl.DataFrame) -> pl.DataFrame

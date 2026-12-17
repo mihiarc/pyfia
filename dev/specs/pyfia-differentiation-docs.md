@@ -257,7 +257,7 @@ If you use pyFIA in your research, please cite:
   title = {pyFIA: A Python Library for Forest Inventory Analysis},
   author = {Mihiar, Chris},
   year = {2024},
-  url = {https://github.com/mihiarc/pyfia}
+  url = {https://github.com/lowfloor-data/pyfia}
 }
 ```
 

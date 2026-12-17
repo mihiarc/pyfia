@@ -15,7 +15,7 @@ official USFS EVALIDator values for validation purposes.
 
 ## Functions
 
-### `compare_estimates` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/evalidator/validation.py#L37" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `compare_estimates` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/evalidator/validation.py#L37" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 compare_estimates(pyfia_value: float, pyfia_se: float, evalidator_result: EVALIDatorEstimate, tolerance_pct: float = 5.0, pyfia_plot_count: int | None = None) -> ValidationResult
@@ -36,7 +36,7 @@ Compare a pyFIA estimate with an EVALIDator official estimate.
 
 
 
-### `validate_pyfia_estimate` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/evalidator/validation.py#L119" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `validate_pyfia_estimate` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/evalidator/validation.py#L119" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 validate_pyfia_estimate(pyfia_result, state_code: int, year: int, estimate_type: str, client: EVALIDatorClient | None = None, **kwargs) -> ValidationResult
@@ -63,8 +63,7 @@ and performs the comparison in one step.
 
 ## Classes
 
-### `ValidationResult` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/evalidator/validation.py#L16" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `ValidationResult` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/evalidator/validation.py#L16" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 
 Result of comparing pyFIA estimate with EVALIDator.
-

@@ -21,7 +21,7 @@ FIA Database User Guide, SUBP_COND_CHNG_MTRX table documentation
 
 ## Functions
 
-### `area_change` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L565" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `area_change` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L565" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 area_change(db: FIA, land_type: Literal['forest', 'timber'] = 'forest', change_type: Literal['net', 'gross_gain', 'gross_loss'] = 'net', annual: bool = True, grp_by: str | list[str] | None = None, area_domain: str | None = None, variance: bool = False, totals: bool = False) -> pl.DataFrame
@@ -90,7 +90,7 @@ AREA_CHANGE_SE (which is always returned). Variance = SE squared.
 
 ## Classes
 
-### `AreaChangeEstimator` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L27" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `AreaChangeEstimator` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L27" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 
 Area change estimator for FIA data.
@@ -107,7 +107,7 @@ Results are annualized by dividing by the remeasurement period (REMPER).
 
 **Methods:**
 
-#### `get_required_tables` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L84" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `get_required_tables` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L84" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 get_required_tables(self) -> list[str]
@@ -116,7 +116,7 @@ get_required_tables(self) -> list[str]
 Area change requires SUBP_COND_CHNG_MTRX, COND, PLOT, and stratification.
 
 
-#### `get_cond_columns` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L94" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `get_cond_columns` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L94" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 get_cond_columns(self) -> list[str]
@@ -125,7 +125,7 @@ get_cond_columns(self) -> list[str]
 Get required condition columns.
 
 
-#### `load_data` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L121" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `load_data` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L121" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 load_data(self) -> pl.LazyFrame | None
@@ -141,7 +141,7 @@ Join sequence:
 5. Stratification data - for expansion factors
 
 
-#### `calculate_values` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L256" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_values` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L256" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_values(self, data: pl.LazyFrame) -> pl.LazyFrame
@@ -159,7 +159,7 @@ adjustment factor of the condition's footprint (ADJ_FACTOR_MACR when
 PROP_BASIS is 'MACR', ADJ_FACTOR_SUBP otherwise), as in EVALIDator.
 
 
-#### `apply_filters` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L301" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `apply_filters` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L301" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 apply_filters(self, data: pl.LazyFrame) -> pl.LazyFrame
@@ -177,7 +177,7 @@ measurement are dropped. These are the row filters EVALIDator applies
 to its area change estimates.
 
 
-#### `aggregate_to_plot` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L346" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `aggregate_to_plot` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L346" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 aggregate_to_plot(self, data: pl.LazyFrame) -> pl.LazyFrame
@@ -189,7 +189,7 @@ Sum change values across all subplots within each plot,
 then apply expansion factors.
 
 
-#### `apply_expansion_factors` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L389" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `apply_expansion_factors` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L389" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 apply_expansion_factors(self, data: pl.LazyFrame) -> pl.LazyFrame
@@ -202,7 +202,7 @@ The plot's adjusted change, divided by REMPER when annual=True
 ``y_i`` times EXPNS.
 
 
-#### `calculate_totals` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L407" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_totals` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L407" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_totals(self, data: pl.LazyFrame) -> pl.DataFrame
@@ -213,7 +213,7 @@ Calculate area change totals by grouping.
 Sum expanded area change values, optionally by grouping columns.
 
 
-#### `calculate_variance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L447" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_variance` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L447" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_variance(self, result: AggregationResult | pl.DataFrame) -> pl.DataFrame
@@ -226,7 +226,7 @@ domain total on unexpanded plot values (``y_i``). Every plot in the
 evaluation enters, with zero change where it has none in the group.
 
 
-#### `estimate` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L518" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `estimate` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/area_change.py#L518" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 estimate(self) -> pl.DataFrame

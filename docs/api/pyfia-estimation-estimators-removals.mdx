@@ -15,7 +15,7 @@ bole wood volume of growing-stock trees.
 
 ## Functions
 
-### `removals` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L194" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `removals` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L194" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 removals(db: str | FIA, grp_by: str | list[str] | None = None, by_species: bool = False, by_size_class: bool = False, size_class_type: str = 'standard', land_type: str = 'forest', tree_type: str = 'gs', measure: str = 'volume', tree_domain: str | None = None, area_domain: str | None = None, totals: bool = True, variance: bool = False, most_recent: bool = False, remeasure_period: float = 5.0) -> pl.DataFrame
@@ -86,7 +86,7 @@ in dry short tons; EVALIDator snum 369 with ``tree_type="al"``,
 
 ## Classes
 
-### `RemovalsEstimator` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L20" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `RemovalsEstimator` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L20" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 
 Removals estimator for FIA data.
@@ -97,7 +97,7 @@ growing-stock trees (at least 5 inches d.b.h.) on forest land.
 
 **Methods:**
 
-#### `component_type` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L29" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `component_type` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L29" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 component_type(self) -> Literal['growth', 'mortality', 'removals']
@@ -106,7 +106,7 @@ component_type(self) -> Literal['growth', 'mortality', 'removals']
 Return 'removals' as the GRM component type.
 
 
-#### `get_tree_columns` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L33" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `get_tree_columns` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L33" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 get_tree_columns(self) -> list[str]
@@ -115,7 +115,7 @@ get_tree_columns(self) -> list[str]
 Required tree columns for removals estimation.
 
 
-#### `load_data` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L43" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `load_data` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L43" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 load_data(self) -> pl.LazyFrame | None
@@ -124,7 +124,7 @@ load_data(self) -> pl.LazyFrame | None
 Load GRM data for removals estimation.
 
 
-#### `apply_filters` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L48" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `apply_filters` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L48" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 apply_filters(self, data: pl.LazyFrame) -> pl.LazyFrame
@@ -133,7 +133,7 @@ apply_filters(self, data: pl.LazyFrame) -> pl.LazyFrame
 Apply removals-specific filters.
 
 
-#### `calculate_values` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L53" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_values` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L53" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_values(self, data: pl.LazyFrame) -> pl.LazyFrame
@@ -145,7 +145,7 @@ EVALIDator methodology: TPAREMV_UNADJ * VOLCFNET
 TPAREMV_UNADJ is already annualized (trees removed per acre per year).
 
 
-#### `aggregate_results` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L88" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `aggregate_results` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L88" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 aggregate_results(self, data: pl.LazyFrame | None) -> AggregationResult
@@ -158,7 +158,7 @@ Aggregate removals with two-stage aggregation.
 explicit variance calculation.
 
 
-#### `calculate_variance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L128" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_variance` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L128" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_variance(self, agg_result: AggregationResult) -> pl.DataFrame
@@ -176,7 +176,7 @@ aggregate_results().
 - Results with variance columns added.
 
 
-#### `format_output` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L169" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `format_output` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/removals.py#L169" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 format_output(self, results: pl.DataFrame) -> pl.DataFrame

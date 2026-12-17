@@ -6,7 +6,7 @@ name: Publish to PyPI
 #
 # One-time PyPI setup required before the first run: register a Trusted
 # Publisher for the `pyfia` project (Manage project -> Publishing) pointing at
-# owner `mihiarc`, repo `pyfia`, workflow `publish.yml`, environment `pypi`.
+# owner `lowfloor-data`, repo `pyfia`, workflow `publish.yml`, environment `pypi`.
 
 on:
   release:

@@ -485,7 +485,7 @@ def main():
 
     # Test Georgia
     georgia_results = validate_state(
-        db_path="/Users/lowfloor-data/pyfia/data/georgia.duckdb",
+        db_path="/Users/mihiarc/pyfia/data/georgia.duckdb",
         state_code=13,
         state_name="Georgia",
         year=2023,
@@ -495,7 +495,7 @@ def main():
 
     # Test Rhode Island
     ri_results = validate_state(
-        db_path="/Users/lowfloor-data/pyfia/data/rhode_island.duckdb",
+        db_path="/Users/mihiarc/pyfia/data/rhode_island.duckdb",
         state_code=44,
         state_name="Rhode Island",
         year=2024,  # Use 2024 to match most recent EVALID in database

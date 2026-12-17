@@ -125,12 +125,12 @@
     ],
     "primary": {
       "type": "github",
-      "href": "https://github.com/mihiarc/pyfia"
+      "href": "https://github.com/lowfloor-data/pyfia"
     }
   },
   "footer": {
     "socials": {
-      "github": "https://github.com/mihiarc/pyfia"
+      "github": "https://github.com/lowfloor-data/pyfia"
     }
   }
 }

@@ -180,7 +180,7 @@ If you use these benchmarks in your research, please cite:
   title = {pyFIA: High-Performance Python Library for Forest Inventory Analysis},
   author = {Mihiar, Chris},
   year = {2025},
-  url = {https://github.com/mihiarc/pyfia}
+  url = {https://github.com/lowfloor-data/pyfia}
 }
 ```
 

@@ -15,7 +15,7 @@ without unnecessary abstractions.
 
 ## Functions
 
-### `tpa` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L337" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `tpa` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L337" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 tpa(db: 'FIA', grp_by: str | list[str] | None = None, by_species: bool = False, by_size_class: bool = False, land_type: str = 'forest', tree_type: str = 'live', tree_domain: str | None = None, area_domain: str | None = None, plot_domain: str | None = None, totals: bool = False, variance: bool = False) -> pl.DataFrame
@@ -198,7 +198,7 @@ Validation against FIA EVALIDator:
 
 ## Classes
 
-### `TPAEstimator` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L30" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `TPAEstimator` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L30" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 
 Trees per acre and basal area estimator for FIA data.
@@ -208,7 +208,7 @@ Estimates tree density (TPA) and basal area per acre (BAA).
 
 **Methods:**
 
-#### `get_required_tables` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L41" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `get_required_tables` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L41" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 get_required_tables(self) -> list[str]
@@ -217,7 +217,7 @@ get_required_tables(self) -> list[str]
 TPA requires tree, condition, and stratification tables.
 
 
-#### `get_tree_columns` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L45" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `get_tree_columns` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L45" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 get_tree_columns(self) -> list[str]
@@ -230,7 +230,7 @@ TPA estimation needs only base tree columns (no estimator-specific columns
 like VOLCFNET or DRYBIO_AG).
 
 
-#### `get_cond_columns` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L57" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `get_cond_columns` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L57" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 get_cond_columns(self) -> list[str]
@@ -243,7 +243,7 @@ Dynamically includes timber land columns when land_type='timber' and
 adds grouping columns as needed.
 
 
-#### `calculate_values` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L70" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_values` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L70" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_values(self, data: pl.LazyFrame) -> pl.LazyFrame
@@ -263,7 +263,7 @@ The BAA formula derivation:
 5. Multiply by TPA_UNADJ to get basal area per acre
 
 
-#### `aggregate_results` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L109" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `aggregate_results` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L109" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 aggregate_results(self, data: pl.LazyFrame | None) -> AggregationResult
@@ -282,7 +282,7 @@ This follows the FIA EVALIDator pattern to ensure correct statistical estimates.
 explicit variance calculation.
 
 
-#### `calculate_variance` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L204" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `calculate_variance` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L204" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 calculate_variance(self, agg_result: AggregationResult) -> pl.DataFrame
@@ -296,7 +296,7 @@ V(Ŷ) = Σ_h w_h² × s²_yh × n_h
 This matches EVALIDator's variance calculation for tree-based estimates.
 
 
-#### `format_output` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L260" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `format_output` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/estimation/estimators/tpa.py#L260" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 format_output(self, results: pl.DataFrame) -> pl.DataFrame
@@ -311,4 +311,3 @@ Follows FIA standard output format:
 4. Uncertainty columns (SE or VAR)
 5. Total columns (if requested)
 6. Sample size columns (N_PLOTS, N_TREES)
-

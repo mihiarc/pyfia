@@ -133,7 +133,7 @@ USDA Forest Service. (2024). EVALIDator and FIADB-API. Forest Inventory and Anal
 
 ### S1. Benchmark Reproducibility
 
-All benchmark code is available in the pyFIA repository at [`benchmarks/`](https://github.com/mihiarc/pyfia/tree/main/benchmarks). Full reproduction instructions are provided in [`benchmarks/README.md`](./README.md).
+All benchmark code is available in the pyFIA repository at [`benchmarks/`](https://github.com/lowfloor-data/pyfia/tree/main/benchmarks). Full reproduction instructions are provided in [`benchmarks/README.md`](./README.md).
 
 ```bash
 # Install pyFIA

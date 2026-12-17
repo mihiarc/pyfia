@@ -16,7 +16,7 @@ By participating in this project, you agree to maintain a respectful and inclusi
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/mihiarc/pyfia.git
+   git clone https://github.com/lowfloor-data/pyfia.git
    cd pyfia
    ```
 
@@ -122,8 +122,8 @@ pyFIA implements design-based estimation following Bechtold & Patterson (2005). 
 
 ## Questions?
 
-- Open a [GitHub Discussion](https://github.com/mihiarc/pyfia/discussions) for questions
-- Open an [Issue](https://github.com/mihiarc/pyfia/issues) for bugs or feature requests
+- Open a [GitHub Discussion](https://github.com/lowfloor-data/pyfia/discussions) for questions
+- Open an [Issue](https://github.com/lowfloor-data/pyfia/issues) for bugs or feature requests
 
 ## License
 

@@ -94,7 +94,7 @@ Full documentation: [pyfia.mintlify.app](https://pyfia.mintlify.app)
   title = {pyFIA: A Python Library for Forest Inventory Applications},
   author = {Mihiar, Christopher},
   year = {2025},
-  url = {https://github.com/mihiarc/pyfia}
+  url = {https://github.com/lowfloor-data/pyfia}
 }
 ```
 

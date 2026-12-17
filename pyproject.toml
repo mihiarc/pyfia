@@ -90,11 +90,11 @@ all = ["pyfia[spatial,pandas,dev]"]
 pyfia-snapshot = "pyfia.snapshot.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/mihiarc/pyfia"
+Homepage = "https://github.com/lowfloor-data/pyfia"
 Documentation = "https://pyfia.mintlify.app"
-Repository = "https://github.com/mihiarc/pyfia"
-Issues = "https://github.com/mihiarc/pyfia/issues"
-Changelog = "https://github.com/mihiarc/pyfia/blob/main/CHANGELOG.md"
+Repository = "https://github.com/lowfloor-data/pyfia"
+Issues = "https://github.com/lowfloor-data/pyfia/issues"
+Changelog = "https://github.com/lowfloor-data/pyfia/blob/main/CHANGELOG.md"
 
 
 [tool.setuptools]

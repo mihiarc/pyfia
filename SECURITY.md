@@ -13,7 +13,7 @@ Security fixes for older versions are evaluated on a case-by-case basis dependin
 
 ### Where to Report
 
-- **Non-sensitive issues**: Open a [GitHub issue](https://github.com/mihiarc/pyfia/issues)
+- **Non-sensitive issues**: Open a [GitHub issue](https://github.com/lowfloor-data/pyfia/issues)
 - **Security vulnerabilities**: Contact the maintainer directly via GitHub
 
 ### What to Include

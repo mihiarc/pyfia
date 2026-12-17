@@ -8,11 +8,11 @@ Run these notebooks directly in your browser - no installation required!
 
 | Notebook | Description | Colab Link |
 |----------|-------------|------------|
-| 01 - Getting Started | Introduction to FIA data and pyFIA basics | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mihiarc/pyfia/blob/main/notebooks/01_getting_started.ipynb) |
-| 02 - Core Estimators | Area, volume, biomass, and TPA estimation | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mihiarc/pyfia/blob/main/notebooks/02_core_estimators.ipynb) |
-| 03 - Filtering & Grouping | Domain expressions for custom analyses | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mihiarc/pyfia/blob/main/notebooks/03_filtering_grouping.ipynb) |
-| 04 - Change Analysis | Growth, mortality, and removals (GRM) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mihiarc/pyfia/blob/main/notebooks/04_change_analysis.ipynb) |
-| 05 - Validation & Statistics | Statistical methodology and EVALIDator | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mihiarc/pyfia/blob/main/notebooks/05_validation_statistics.ipynb) |
+| 01 - Getting Started | Introduction to FIA data and pyFIA basics | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/lowfloor-data/pyfia/blob/main/notebooks/01_getting_started.ipynb) |
+| 02 - Core Estimators | Area, volume, biomass, and TPA estimation | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/lowfloor-data/pyfia/blob/main/notebooks/02_core_estimators.ipynb) |
+| 03 - Filtering & Grouping | Domain expressions for custom analyses | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/lowfloor-data/pyfia/blob/main/notebooks/03_filtering_grouping.ipynb) |
+| 04 - Change Analysis | Growth, mortality, and removals (GRM) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/lowfloor-data/pyfia/blob/main/notebooks/04_change_analysis.ipynb) |
+| 05 - Validation & Statistics | Statistical methodology and EVALIDator | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/lowfloor-data/pyfia/blob/main/notebooks/05_validation_statistics.ipynb) |
 
 > **Note**: When running in Colab, the first cell will automatically install pyFIA and download sample data.
 

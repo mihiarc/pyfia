@@ -60,7 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement at
-[GitHub Issues](https://github.com/mihiarc/pyfia/issues) or by contacting
+[GitHub Issues](https://github.com/lowfloor-data/pyfia/issues) or by contacting
 the maintainer directly.
 
 All complaints will be reviewed and investigated promptly and fairly.

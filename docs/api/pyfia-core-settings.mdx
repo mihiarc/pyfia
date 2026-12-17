@@ -15,7 +15,7 @@ It is the canonical source for all pyFIA configuration.
 
 ## Functions
 
-### `get_default_db_path` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/core/settings.py#L229" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `get_default_db_path` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/core/settings.py#L229" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 get_default_db_path() -> Path
@@ -30,7 +30,7 @@ Checks environment variables and settings for database path.
 - Path to the default database
 
 
-### `get_default_engine` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/core/settings.py#L243" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `get_default_engine` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/core/settings.py#L243" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 get_default_engine() -> str
@@ -45,7 +45,7 @@ Get the default database engine.
 
 ## Classes
 
-### `PyFIASettings` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/core/settings.py#L18" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+### `PyFIASettings` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/core/settings.py#L18" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 
 Central settings for pyFIA with environment variable support.
@@ -59,7 +59,7 @@ for backwards compatibility.
 
 **Methods:**
 
-#### `validate_engine` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/core/settings.py#L106" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `validate_engine` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/core/settings.py#L106" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 validate_engine(cls, v: str) -> str
@@ -74,7 +74,7 @@ Validate database engine choice.
 - Validated and lowercased engine name
 
 
-#### `validate_log_level` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/core/settings.py#L127" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `validate_log_level` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/core/settings.py#L127" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 validate_log_level(cls, v: str) -> str
@@ -89,7 +89,7 @@ Validate log level.
 - Validated and uppercased log level
 
 
-#### `validate_database_path` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/core/settings.py#L148" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `validate_database_path` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/core/settings.py#L148" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 validate_database_path(cls, v: Path) -> Path
@@ -104,7 +104,7 @@ Validate database path exists.
 - Validated database path
 
 
-#### `create_directories` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/core/settings.py#L166" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `create_directories` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/core/settings.py#L166" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 create_directories(self) -> None
@@ -113,10 +113,10 @@ create_directories(self) -> None
 Create necessary directories if they don't exist.
 
 **Returns:**
-- 
+-
 
 
-#### `get_connection_string` <sup><a href="https://github.com/mihiarc/pyfia/blob/main/src/pyfia/core/settings.py#L178" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
+#### `get_connection_string` <sup><a href="https://github.com/lowfloor-data/pyfia/blob/main/src/pyfia/core/settings.py#L178" target="_blank"><Icon icon="github" style="width: 14px; height: 14px;" /></a></sup>
 
 ```python
 get_connection_string(self) -> str
@@ -126,4 +126,3 @@ Get database connection string.
 
 **Returns:**
 - Database connection string for the configured engine
-

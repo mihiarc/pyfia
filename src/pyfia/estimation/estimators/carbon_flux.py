@@ -18,6 +18,7 @@ from typing import Any
 
 import polars as pl
 
+from ...constants.columns import TreeColumns
 from ...core import FIA
 from ..constants import CARBON_FRACTION
 from ..variance import calculate_domain_total_variance, join_on_group_keys
@@ -108,6 +109,8 @@ def carbon_flux(
     -----
     Per-acre values are calculated as NET_TOTAL / AREA to ensure consistency,
     since growth, mortality, and removals use different base areas internally.
+    When grouping by species, every species uses the full area of its domain.
+    For example, within an ownership group, all species use that group's area.
 
     Before the #196 fix, the net value was growth - mortality - removals,
     which counted mortality twice.
@@ -115,10 +118,11 @@ def carbon_flux(
     # Normalize grouping columns
     group_cols = _normalize_group_cols(grp_by, by_species)
 
-    # Get forest area for per-acre calculation
+    # Species is a tree attribute. Only the other groups partition the area.
+    area_groups = [col for col in group_cols if col != TreeColumns.SPCD]
     area_result = area(
         db=db,
-        grp_by=grp_by,
+        grp_by=area_groups or None,
         land_type=land_type,
         area_domain=area_domain,
         most_recent=most_recent,
@@ -284,8 +288,8 @@ def _normalize_group_cols(
         else:
             group_cols = list(grp_by)
 
-    if by_species and "SPCD" not in group_cols:
-        group_cols.append("SPCD")
+    if by_species and TreeColumns.SPCD not in group_cols:
+        group_cols.append(TreeColumns.SPCD)
 
     return group_cols
 
@@ -471,20 +475,18 @@ def _grouped_flux(
                 else:
                     remv_df = df.with_columns(pl.col(col).cast(pl.Int64))
 
-    # Join on group columns
-    join_cols = [c for c in group_cols if c in growth_df.columns]
+    if area_cols:
+        result = join_on_group_keys(growth_df, area_df, area_cols)
+    else:
+        # Species alone: attach the single domain area to every species.
+        result = growth_df.join(area_df, how="cross")
 
+    join_cols = [c for c in group_cols if c in growth_df.columns]
     if join_cols:
-        result = growth_df
-        if join_cols[0] in area_df.columns:
-            result = join_on_group_keys(result, area_df, join_cols)
         if join_cols[0] in mort_df.columns:
             result = join_on_group_keys(result, mort_df, join_cols)
         if join_cols[0] in remv_df.columns:
             result = join_on_group_keys(result, remv_df, join_cols)
-    else:
-        # No common grouping columns, use cross join
-        result = growth_df
 
     if "MORT_TOTAL" not in result.columns:
         result = result.with_columns(pl.lit(0.0).alias("MORT_TOTAL"))

@@ -704,3 +704,55 @@ class TestNetOnFixture:
         assert len(result) > 1
         assert result["NET_CARBON_FLUX_TOTAL_SE"].null_count() == 0
         assert (result["NET_CARBON_FLUX_TOTAL_SE"] >= 0).all()
+
+    @pytest.mark.parametrize("grouping", [{"by_species": True}, {"grp_by": "SPCD"}])
+    def test_species_share_domain_area(self, fiadb_fixture, grouping):
+        """Species split the flux, but each species uses the whole forest area."""
+        from pyfia import area
+
+        fiadb_fixture.clip_by_evalid(12403)
+        acres = area(fiadb_fixture)["AREA"].item()
+        result = carbon_flux(
+            fiadb_fixture, tree_type="al", tree_domain="SPCD IN (131, 611)", **grouping
+        )
+
+        assert sorted(result["SPCD"]) == [131, 611]
+        for row in result.iter_rows(named=True):
+            assert row["AREA_TOTAL"] == pytest.approx(acres)
+            assert row["NET_CARBON_FLUX_ACRE"] == pytest.approx(
+                row["NET_CARBON_FLUX_TOTAL"] / acres
+            )
+            assert row["NET_CARBON_FLUX_ACRE_SE"] == pytest.approx(
+                row["NET_CARBON_FLUX_TOTAL_SE"] / acres
+            )
+
+    def test_species_share_area_within_ownership(self, fiadb_fixture):
+        """Adding species must preserve each owner's area, including zero acres."""
+        fiadb_fixture.clip_by_evalid(12403)
+        options = dict(tree_type="al", tree_domain="SPCD IN (131, 611)", variance=False)
+        owners = carbon_flux(fiadb_fixture, grp_by="OWNGRPCD", **options)
+        result = carbon_flux(fiadb_fixture, grp_by=["SPCD", "OWNGRPCD"], **options)
+
+        acres = dict(owners.select("OWNGRPCD", "AREA_TOTAL").iter_rows())
+        assert len(acres) > 1
+        assert set(result["OWNGRPCD"]) == set(acres)
+        assert result.select("SPCD", "OWNGRPCD").is_unique().all()
+        for owner, total in result.select("OWNGRPCD", "AREA_TOTAL").iter_rows():
+            assert total == pytest.approx(acres[owner])
+
+    def test_species_without_removals(self, fiadb_fixture):
+        """Species 43 has growth but no removals in the Alabama subset."""
+        fiadb_fixture.clip_by_evalid(12403)
+        result = carbon_flux(
+            fiadb_fixture,
+            tree_type="al",
+            tree_domain="SPCD == 43",
+            by_species=True,
+            include_components=True,
+        )
+
+        assert result["SPCD"].to_list() == [43]
+        row = result.row(0, named=True)
+        assert row["REMV_CARBON_TOTAL"] == 0.0
+        assert row["NET_CARBON_FLUX_TOTAL"] == pytest.approx(row["GROWTH_CARBON_TOTAL"])
+        assert row["NET_CARBON_FLUX_TOTAL_SE"] > 0

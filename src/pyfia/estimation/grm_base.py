@@ -597,15 +597,14 @@ class GRMBaseEstimator(BaseEstimator):
                         }
                     )
 
-            if variance_results:
-                # One entry per results row, in row order. Attach positionally:
-                # a join on the group keys would drop the SE of a null group,
-                # such as diverted trees whose nonforest condition has no
-                # disturbance or treatment code.
-                results = results.with_columns(
-                    pl.Series(col, [v[col] for v in variance_results], dtype=pl.Float64)
-                    for col in (acre_se_col, total_se_col)
-                )
+            # One entry per results row, in row order. Attach positionally:
+            # a join on the group keys would drop the SE of a null group.
+            # Keep the SE columns even when a species has no removals and
+            # the grouped result is empty.
+            results = results.with_columns(
+                pl.Series(col, [v[col] for v in variance_results], dtype=pl.Float64)
+                for col in (acre_se_col, total_se_col)
+            )
         else:
             # No grouping, calculate overall variance with ALL plots
             all_plots_with_values = all_plots.join(
